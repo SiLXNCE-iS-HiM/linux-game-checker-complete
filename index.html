@@ -1,0 +1,1450 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Linux Game Checker</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root[data-theme="dark"] {
+      --bg: #0f0f0f; --surface: #1a1a1a; --border: #2a2a2a;
+      --text: #e8e8e8; --muted: #888; --accent: #7c6aff;
+      --native: #22c55e; --proton: #3b82f6; --blocked: #ef4444; --cloud: #f59e0b;
+      --card-note: #666; --toggle-bg: #2a2a2a;
+    }
+    :root[data-theme="light"] {
+      --bg: #f5f5f0; --surface: #ffffff; --border: #e0e0e0;
+      --text: #111111; --muted: #777; --accent: #5b4de0;
+      --native: #16a34a; --proton: #2563eb; --blocked: #dc2626; --cloud: #d97706;
+      --card-note: #999; --toggle-bg: #e0e0e0;
+    }
+    body { background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; min-height: 100vh; padding: 2rem 1rem; transition: background 0.2s, color 0.2s; }
+    .container { max-width: 960px; margin: 0 auto; }
+    header { margin-bottom: 2.5rem; display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; }
+    .header-left h1 { font-family: 'JetBrains Mono', monospace; font-size: 2rem; font-weight: 500; margin-bottom: 0.4rem; }
+    .header-left h1 span { color: var(--accent); }
+    .header-left p { color: var(--muted); font-size: 0.95rem; }
+    .header-right { display: flex; gap: 8px; flex-wrap: wrap; }
+    .toggle-btn { background: var(--toggle-bg); border: 1px solid var(--border); border-radius: 99px; padding: 6px 14px; cursor: pointer; font-size: 13px; color: var(--text); font-family: 'Inter', sans-serif; transition: all 0.15s; white-space: nowrap; }
+    .toggle-btn:hover { border-color: var(--accent); }
+    .toggle-btn.accent { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .search-row { display: flex; gap: 10px; margin-bottom: 1rem; }
+    .search-row input { flex: 1; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 11px 16px; color: var(--text); font-size: 15px; font-family: 'Inter', sans-serif; outline: none; transition: border-color 0.2s; }
+    .search-row input:focus { border-color: var(--accent); }
+    .search-row input::placeholder { color: var(--muted); }
+    .controls-row { display: flex; gap: 10px; margin-bottom: 1.25rem; flex-wrap: wrap; align-items: center; }
+    select { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 8px 14px; color: var(--text); font-size: 13px; font-family: 'Inter', sans-serif; outline: none; cursor: pointer; }
+    select:hover { border-color: var(--accent); }
+    .result-count { font-size: 13px; color: var(--muted); margin-left: auto; }
+    .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 1.75rem; }
+    .filter-btn { padding: 6px 16px; border-radius: 99px; border: 1px solid var(--border); background: transparent; color: var(--muted); font-size: 13px; cursor: pointer; font-family: 'Inter', sans-serif; transition: all 0.15s; }
+    .filter-btn:hover { border-color: var(--muted); color: var(--text); }
+    .filter-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 1.75rem; }
+    .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; cursor: pointer; transition: border-color 0.15s; }
+    .stat-card:hover { border-color: var(--muted); }
+    .stat-num { font-size: 1.6rem; font-weight: 600; }
+    .stat-label { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .stat-card.native .stat-num { color: var(--native); }
+    .stat-card.proton .stat-num { color: var(--proton); }
+    .stat-card.cloud .stat-num { color: var(--cloud); }
+    .stat-card.blocked .stat-num { color: var(--blocked); }
+    .section-title { font-size: 13px; color: var(--muted); margin-bottom: 10px; font-weight: 500; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; transition: border-color 0.15s; cursor: pointer; }
+    .card:hover { border-color: var(--muted); }
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px; gap: 8px; }
+    .card-name { font-size: 15px; font-weight: 500; color: var(--text); }
+    .badge { font-size: 11px; font-weight: 500; padding: 3px 10px; border-radius: 99px; white-space: nowrap; flex-shrink: 0; }
+    .badge.native { background: rgba(34,197,94,0.15); color: var(--native); }
+    .badge.proton { background: rgba(59,130,246,0.15); color: var(--proton); }
+    .badge.blocked { background: rgba(239,68,68,0.15); color: var(--blocked); }
+    .badge.cloud { background: rgba(245,158,11,0.15); color: var(--cloud); }
+    .card-genre { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .card-note { font-size: 12px; color: var(--card-note); margin-bottom: 10px; }
+    .card-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .action-btn { font-size: 11px; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--border); background: transparent; color: var(--muted); cursor: pointer; font-family: 'Inter', sans-serif; transition: all 0.15s; }
+    .action-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .action-btn.fav-active { border-color: #f43f5e; color: #f43f5e; background: rgba(244,63,94,0.1); }
+    .action-btn.own-active { border-color: var(--native); color: var(--native); background: rgba(34,197,94,0.1); }
+    .action-btn.copied { border-color: var(--native); color: var(--native); }
+    .empty { text-align: center; padding: 4rem; color: var(--muted); font-size: 14px; grid-column: 1/-1; }
+    .recently-section { margin-bottom: 2rem; }
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 100; align-items: center; justify-content: center; }
+    .modal-overlay.open { display: flex; }
+    .modal-box { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 24px; width: 100%; max-width: 420px; margin: 1rem; max-height: 90vh; overflow-y: auto; }
+    .modal-box h2 { font-size: 18px; font-weight: 500; margin-bottom: 16px; }
+    .modal-box input, .modal-box select { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; color: var(--text); font-size: 14px; font-family: 'Inter', sans-serif; outline: none; margin-bottom: 10px; }
+    .modal-btns { display: flex; gap: 8px; margin-top: 6px; }
+    .modal-btns button { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid var(--border); cursor: pointer; font-family: 'Inter', sans-serif; font-size: 14px; }
+    .modal-btns .submit-btn { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .modal-btns .cancel-btn { background: transparent; color: var(--muted); }
+    .success-msg { font-size: 13px; color: var(--native); margin-top: 8px; display: none; }
+    .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+    .meta-cell { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; }
+    .meta-label { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+    .meta-value { font-size: 13px; font-weight: 500; }
+    footer { margin-top: 3rem; text-align: center; color: var(--muted); font-size: 12px; }
+    footer a { color: var(--accent); text-decoration: none; }
+    @media (max-width: 500px) { .stats { grid-template-columns: repeat(2, 1fr); } .header-left h1 { font-size: 1.5rem; } }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="header-left">
+      <h1>Linux <span>Game</span> Checker</h1>
+      <p>Find out if your favourite games run on Linux — native, via Proton, or cloud only.</p>
+    </div>
+    <div class="header-right">
+      <button class="toggle-btn" onclick="toggleTheme()" id="theme-btn">☀️ Light mode</button>
+      <button class="toggle-btn" onclick="openSuggest()">+ Suggest game</button>
+    </div>
+  </header>
+  <div class="search-row">
+    <input type="text" id="search" placeholder="Search by game name or genre..." oninput="render()" />
+  </div>
+  <div class="controls-row">
+    <select id="genre-filter" onchange="render()"><option value="all">All genres</option></select>
+    <select id="sort-select" onchange="render()">
+      <option value="default">Default order</option>
+      <option value="az">A → Z</option>
+      <option value="za">Z → A</option>
+    </select>
+    <button class="toggle-btn" id="fav-filter-btn" onclick="toggleFavFilter()" style="font-size:13px;">♡ Favourites</button>
+    <button class="toggle-btn" id="own-filter-btn" onclick="toggleOwnFilter()" style="font-size:13px;">✓ Owned</button>
+    <span class="result-count" id="result-count"></span>
+  </div>
+  <div class="filters">
+    <button class="filter-btn active" onclick="setFilter('all',this)">All</button>
+    <button class="filter-btn" onclick="setFilter('native',this)">Native</button>
+    <button class="filter-btn" onclick="setFilter('proton',this)">Via Proton</button>
+    <button class="filter-btn" onclick="setFilter('cloud',this)">Cloud only</button>
+    <button class="filter-btn" onclick="setFilter('blocked',this)">Blocked</button>
+  </div>
+  <div class="stats">
+    <div class="stat-card native" onclick="setFilterById('native')"><div class="stat-num" id="s-native">0</div><div class="stat-label">Native</div></div>
+    <div class="stat-card proton" onclick="setFilterById('proton')"><div class="stat-num" id="s-proton">0</div><div class="stat-label">Via Proton</div></div>
+    <div class="stat-card cloud" onclick="setFilterById('cloud')"><div class="stat-num" id="s-cloud">0</div><div class="stat-label">Cloud only</div></div>
+    <div class="stat-card blocked" onclick="setFilterById('blocked')"><div class="stat-num" id="s-blocked">0</div><div class="stat-label">Blocked</div></div>
+  </div>
+  <div id="recently-section" class="recently-section" style="display:none">
+    <div class="section-title">Recently viewed</div>
+    <div class="grid" id="recently-grid"></div>
+    <br/>
+  </div>
+  <div class="grid" id="grid"></div>
+  <footer>
+    <p>Built by <a href="https://github.com/SiLXNCE-iS-HiM" target="_blank">SiLXNCE-iS-HiM</a> &mdash; data sourced from <a href="https://www.protondb.com" target="_blank">ProtonDB</a></p>
+  </footer>
+</div>
+
+<div class="modal-overlay" id="game-modal">
+  <div class="modal-box" style="max-width:500px;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;">
+      <div>
+        <div id="modal-name" style="font-size:1.3rem;font-weight:500;margin-bottom:6px;"></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;" id="modal-badges"></div>
+      </div>
+      <button onclick="closeGameModal()" style="background:transparent;border:none;color:var(--muted);font-size:20px;cursor:pointer;padding:0 4px;">✕</button>
+    </div>
+    <div class="meta-grid" id="modal-meta"></div>
+    <div style="font-size:14px;color:var(--muted);line-height:1.7;min-height:60px;">
+      <div id="modal-loading" style="display:none;font-size:13px;">Generating description...</div>
+      <div id="modal-text"></div>
+    </div>
+    <div style="margin-top:16px;display:flex;gap:8px;" id="modal-actions"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="suggest-modal">
+  <div class="modal-box">
+    <h2>Suggest a game</h2>
+    <input type="text" id="suggest-name" placeholder="Game name" />
+    <select id="suggest-type">
+      <option value="native">Native</option>
+      <option value="proton">Via Proton</option>
+      <option value="cloud">Cloud only</option>
+      <option value="blocked">Blocked</option>
+    </select>
+    <input type="text" id="suggest-genre" placeholder="Genre (e.g. FPS, RPG)" />
+    <div class="modal-btns">
+      <button class="cancel-btn" onclick="closeSuggest()">Cancel</button>
+      <button class="submit-btn" onclick="submitSuggest()">Submit</button>
+    </div>
+    <div class="success-msg" id="suggest-success">Thanks! Suggestion saved ✅</div>
+  </div>
+</div>
+
+<script>
+const games = [
+  {name:"CS2",type:"native",genre:"FPS",note:"Runs perfectly via Steam"},
+  {name:"Dota 2",type:"native",genre:"MOBA",note:"Fully native Linux support"},
+  {name:"Team Fortress 2",type:"native",genre:"FPS",note:"Fully native Linux support"},
+  {name:"Minecraft Java",type:"native",genre:"Sandbox",note:"Java runs natively everywhere"},
+  {name:"Stardew Valley",type:"native",genre:"Sim",note:"Official Linux support"},
+  {name:"Terraria",type:"native",genre:"Sandbox",note:"Official Linux support"},
+  {name:"Among Us",type:"native",genre:"Party",note:"Official Linux support"},
+  {name:"Hollow Knight",type:"native",genre:"Metroidvania",note:"Official Linux support"},
+  {name:"Hades",type:"native",genre:"Roguelike",note:"Official Linux support"},
+  {name:"Rocket League",type:"native",genre:"Sports",note:"Fully native Linux support"},
+  {name:"Portal 2",type:"native",genre:"Puzzle",note:"Fully native Linux support"},
+  {name:"Left 4 Dead 2",type:"native",genre:"Co-op",note:"Fully native Linux support"},
+  {name:"Garry's Mod",type:"native",genre:"Sandbox",note:"Fully native Linux support"},
+  {name:"Euro Truck Simulator 2",type:"native",genre:"Sim",note:"Official Linux support"},
+  {name:"Celeste",type:"native",genre:"Platformer",note:"Official Linux support"},
+  {name:"Dead Cells",type:"native",genre:"Roguelike",note:"Official Linux support"},
+  {name:"Risk of Rain 2",type:"native",genre:"Roguelike",note:"Official Linux support"},
+  {name:"Rust",type:"native",genre:"Survival",note:"Official Linux support"},
+  {name:"Factorio",type:"native",genre:"Strategy",note:"Official Linux support"},
+  {name:"Baldur's Gate 3",type:"native",genre:"RPG",note:"Official Linux support — runs perfectly"},
+  {name:"Hades 2",type:"native",genre:"Roguelike",note:"Official Linux support"},
+  {name:"Disco Elysium",type:"native",genre:"RPG",note:"Official Linux support"},
+  {name:"Into the Breach",type:"native",genre:"Turn Based Strategy",note:"Official Linux support"},
+  {name:"Spelunky 2",type:"native",genre:"Platformer",note:"Official Linux support"},
+  {name:"Hyper Light Drifter",type:"native",genre:"Action",note:"Official Linux support"},
+  {name:"FTL Faster Than Light",type:"native",genre:"Strategy",note:"Official Linux support"},
+  {name:"Darkest Dungeon",type:"native",genre:"Roguelike",note:"Official Linux support"},
+  {name:"Arma 3",type:"native",genre:"Sim",note:"Official Linux support"},
+  {name:"Cities Skylines",type:"native",genre:"City Builder",note:"Official Linux support"},
+  {name:"Hollow Knight Silksong",type:"native",genre:"Metroidvania",note:"Official Linux support confirmed"},
+  {name:"Ultrakill",type:"native",genre:"FPS",note:"Official Linux support"},
+  {name:"Noita",type:"native",genre:"Roguelike",note:"Official Linux support"},
+  {name:"20 Minutes Till Dawn",type:"native",genre:"Roguelike",note:"Official Linux support"},
+  {name:"Brotato",type:"native",genre:"Roguelike",note:"Official Linux support"},
+  {name:"Binding of Isaac",type:"native",genre:"Roguelike",note:"Official Linux support"},
+  {name:"Nuclear Throne",type:"native",genre:"Roguelike",note:"Official Linux support"},
+  {name:"Spiritfarer",type:"native",genre:"Sim",note:"Official Linux support"},
+  {name:"Slay the Spire",type:"native",genre:"Roguelike",note:"Official Linux support"},
+  {name:"Vampire Survivors",type:"native",genre:"Roguelike",note:"Official Linux support"},
+  {name:"Prodeus",type:"native",genre:"FPS",note:"Official Linux support"},
+  {name:"Dusk",type:"native",genre:"FPS",note:"Official Linux support"},
+  {name:"Quake",type:"native",genre:"FPS",note:"Official Linux support"},
+  {name:"Quake 2",type:"native",genre:"FPS",note:"Official Linux support"},
+  {name:"Half Life 2",type:"native",genre:"FPS",note:"Official Linux support"},
+  {name:"Half Life",type:"native",genre:"FPS",note:"Official Linux support"},
+  {name:"Half Life Alyx",type:"native",genre:"FPS",note:"Official Linux support — VR"},
+  {name:"Counter Strike Source",type:"native",genre:"FPS",note:"Official Linux support"},
+  {name:"Counter Strike Global Offensive",type:"native",genre:"FPS",note:"Official Linux support"},
+  {name:"Black Mesa",type:"native",genre:"FPS",note:"Official Linux support"},
+  {name:"Kenshi",type:"native",genre:"RPG",note:"Official Linux support"},
+  {name:"RimWorld",type:"native",genre:"Strategy",note:"Official Linux support"},
+  {name:"Oxygen Not Included",type:"native",genre:"Strategy",note:"Official Linux support"},
+  {name:"Dwarf Fortress",type:"native",genre:"Strategy",note:"Official Linux support"},
+  {name:"Caves of Qud",type:"native",genre:"Roguelike",note:"Official Linux support"},
+  {name:"Endless Space 2",type:"native",genre:"Strategy",note:"Official Linux support"},
+  {name:"Wildermyth",type:"native",genre:"RPG",note:"Official Linux support"},
+  {name:"Webbed",type:"native",genre:"Platformer",note:"Official Linux support"},
+  {name:"A Short Hike",type:"native",genre:"Adventure",note:"Official Linux support"},
+  {name:"Night in the Woods",type:"native",genre:"Adventure",note:"Official Linux support"},
+  {name:"Shovel Knight",type:"native",genre:"Platformer",note:"Official Linux support"},
+  {name:"Axiom Verge",type:"native",genre:"Metroidvania",note:"Official Linux support"},
+  {name:"Axiom Verge 2",type:"native",genre:"Metroidvania",note:"Official Linux support"},
+  {name:"Tails of Iron",type:"native",genre:"Action",note:"Official Linux support"},
+  {name:"Pepper Grinder",type:"native",genre:"Platformer",note:"Official Linux support"},
+  {name:"Blasphemous",type:"native",genre:"Platformer",note:"Official Linux support"},
+  {name:"Blasphemous 2",type:"native",genre:"Platformer",note:"Official Linux support"},
+  {name:"Chasm",type:"native",genre:"Platformer",note:"Official Linux support"},
+  {name:"Monster Sanctuary",type:"native",genre:"RPG",note:"Official Linux support"},
+  {name:"Stacklands",type:"native",genre:"Strategy",note:"Official Linux support"},
+  {name:"Tiny Rogues",type:"native",genre:"Roguelike",note:"Official Linux support"},
+  {name:"Roboquest",type:"native",genre:"FPS",note:"Official Linux support"},
+  {name:"Katana Zero",type:"native",genre:"Action",note:"Official Linux support"},
+  {name:"Phasmophobia",type:"native",genre:"Horror",note:"Official Linux support"},
+  {name:"Content Warning",type:"native",genre:"Horror",note:"Official Linux support"},
+  {name:"Buckshot Roulette",type:"native",genre:"Horror",note:"Official Linux support"},
+  {name:"Inscryption",type:"native",genre:"Roguelike",note:"Official Linux support"},
+  {name:"Dredge",type:"native",genre:"Adventure",note:"Official Linux support"},
+  {name:"Cult of the Lamb",type:"native",genre:"Roguelike",note:"Official Linux support"},
+  {name:"Tinykin",type:"native",genre:"Platformer",note:"Official Linux support"},
+  {name:"Unpacking",type:"native",genre:"Puzzle",note:"Official Linux support"},
+  {name:"Hardspace Shipbreaker",type:"native",genre:"Sim",note:"Official Linux support"},
+  {name:"Gang Beasts",type:"native",genre:"Party",note:"Official Linux support"},
+  {name:"Stick Fight",type:"native",genre:"Party",note:"Official Linux support"},
+  {name:"Overcooked 2",type:"native",genre:"Party",note:"Official Linux support"},
+  {name:"Darkwood",type:"native",genre:"Horror",note:"Official Linux support"},
+  {name:"Soma",type:"native",genre:"Horror",note:"Official Linux support"},
+  {name:"Amnesia Rebirth",type:"native",genre:"Horror",note:"Official Linux support"},
+  {name:"Crashlands",type:"native",genre:"Survival",note:"Official Linux support"},
+  {name:"Graveyard Keeper",type:"native",genre:"Sim",note:"Official Linux support"},
+  {name:"Farming Simulator 22",type:"native",genre:"Sim",note:"Official Linux support"},
+  {name:"Two Point Hospital",type:"native",genre:"Sim",note:"Official Linux support"},
+  {name:"Two Point Campus",type:"native",genre:"Sim",note:"Official Linux support"},
+  {name:"Witcher 2",type:"native",genre:"RPG",note:"Official Linux support"},
+  {name:"Torchlight 2",type:"native",genre:"RPG",note:"Official Linux support"},
+  {name:"Last Epoch",type:"native",genre:"RPG",note:"Official Linux support"},
+  {name:"Grim Dawn",type:"native",genre:"RPG",note:"Official Linux support"},
+  {name:"Magicka 2",type:"native",genre:"Co-op",note:"Official Linux support"},
+  {name:"Warhammer Vermintide 2",type:"native",genre:"Co-op",note:"Official Linux support"},
+  {name:"Peglin",type:"native",genre:"Roguelike",note:"Official Linux support"},
+  {name:"Luck be a Landlord",type:"native",genre:"Roguelike",note:"Official Linux support"},
+  {name:"Dome Keeper",type:"native",genre:"Roguelike",note:"Official Linux support"},
+  {name:"Cobalt Core",type:"native",genre:"Roguelike",note:"Official Linux support"},
+  {name:"Backpack Hero",type:"native",genre:"Roguelike",note:"Official Linux support"},
+  {name:"Balatro",type:"native",genre:"Roguelike",note:"Official Linux support"},
+  {name:"Dicey Dungeons",type:"native",genre:"Roguelike",note:"Official Linux support"},
+  {name:"Fights in Tight Spaces",type:"native",genre:"Strategy",note:"Official Linux support"},
+  {name:"Civilization 6",type:"native",genre:"Strategy",note:"Official Linux support"},
+  {name:"XCOM 2",type:"native",genre:"Turn Based Strategy",note:"Official Linux support"},
+  {name:"XCOM Enemy Unknown",type:"native",genre:"Turn Based Strategy",note:"Official Linux support"},
+  {name:"XCOM Chimera Squad",type:"native",genre:"Turn Based Strategy",note:"Official Linux support"},
+  {name:"Total War Warhammer 3",type:"native",genre:"Strategy",note:"Official Linux support"},
+  {name:"Crusader Kings 3",type:"native",genre:"Strategy",note:"Official Linux support"},
+  {name:"Europa Universalis 4",type:"native",genre:"Strategy",note:"Official Linux support"},
+  {name:"Hearts of Iron 4",type:"native",genre:"Strategy",note:"Official Linux support"},
+  {name:"Stellaris",type:"native",genre:"Strategy",note:"Official Linux support"},
+  {name:"Victoria 3",type:"native",genre:"Strategy",note:"Official Linux support"},
+  {name:"Northgard",type:"native",genre:"Strategy",note:"Official Linux support"},
+  {name:"Wartales",type:"native",genre:"RPG",note:"Official Linux support"},
+  {name:"Valheim",type:"native",genre:"Survival",note:"Official Linux support"},
+  {name:"Stranded Deep",type:"native",genre:"Survival",note:"Official Linux support"},
+  {name:"The Long Dark",type:"native",genre:"Survival",note:"Official Linux support"},
+  {name:"7 Days to Die",type:"native",genre:"Survival",note:"Official Linux support"},
+  {name:"Project Zomboid",type:"native",genre:"Survival",note:"Official Linux support"},
+  {name:"Barotrauma",type:"native",genre:"Survival",note:"Official Linux support"},
+  {name:"Scrap Mechanic",type:"native",genre:"Sandbox",note:"Official Linux support"},
+  {name:"Kerbal Space Program",type:"native",genre:"Sim",note:"Official Linux support"},
+  {name:"American Truck Simulator",type:"native",genre:"Sim",note:"Official Linux support"},
+  {name:"Football Manager 2024",type:"native",genre:"Sports",note:"Official Linux support"},
+  {name:"Football Manager 2025",type:"native",genre:"Sports",note:"Official Linux support"},
+  {name:"Yakuza 0",type:"native",genre:"Action",note:"Official Linux support"},
+  {name:"Yakuza Kiwami",type:"native",genre:"Action",note:"Official Linux support"},
+  {name:"Yakuza Kiwami 2",type:"native",genre:"Action",note:"Official Linux support"},
+  {name:"Weird West",type:"native",genre:"RPG",note:"Official Linux support"},
+  {name:"Backbone",type:"native",genre:"Adventure",note:"Official Linux support"},
+  {name:"Spiritfall",type:"native",genre:"Platformer",note:"Official Linux support"},
+  {name:"Skul The Hero Slayer",type:"native",genre:"Roguelike",note:"Official Linux support"},
+  {name:"Curse of the Dead Gods",type:"native",genre:"Roguelike",note:"Official Linux support"},
+  {name:"Ravenswatch",type:"native",genre:"Roguelike",note:"Official Linux support"},
+  {name:"Windblown",type:"native",genre:"Roguelike",note:"Official Linux support"},
+  {name:"Children of the Sun",type:"native",genre:"Puzzle",note:"Official Linux support"},
+  {name:"Botany Manor",type:"native",genre:"Puzzle",note:"Official Linux support"},
+  {name:"Lil Gator Game",type:"native",genre:"Adventure",note:"Official Linux support"},
+  {name:"Venba",type:"native",genre:"Adventure",note:"Official Linux support"},
+  {name:"Stray",type:"native",genre:"Adventure",note:"Official Linux support"},
+  {name:"Planet of Lana",type:"native",genre:"Platformer",note:"Official Linux support"},
+  {name:"Rollerdrome",type:"native",genre:"Action",note:"Official Linux support"},
+  {name:"Cocoon",type:"native",genre:"Puzzle",note:"Official Linux support"},
+  {name:"Final Fantasy XIV",type:"native",genre:"MMORPG",note:"Official Linux support"},
+  {name:"RuneScape",type:"native",genre:"MMORPG",note:"Official Linux support"},
+  {name:"Old School RuneScape",type:"native",genre:"MMORPG",note:"Official Linux support"},
+  {name:"Ori and the Blind Forest",type:"native",genre:"Metroidvania",note:"Official Linux support"},
+  {name:"Guacamelee 2",type:"native",genre:"Metroidvania",note:"Official Linux support"},
+  {name:"Bloodstained Ritual of the Night",type:"native",genre:"Metroidvania",note:"Official Linux support"},
+  {name:"Ender Lilies",type:"native",genre:"Metroidvania",note:"Official Linux support"},
+  {name:"Ender Magnolia",type:"native",genre:"Metroidvania",note:"Official Linux support"},
+  {name:"Salt and Sanctuary",type:"native",genre:"Metroidvania",note:"Official Linux support"},
+  {name:"Grime",type:"native",genre:"Metroidvania",note:"Official Linux support"},
+  {name:"Nine Sols",type:"native",genre:"Metroidvania",note:"Official Linux support"},
+  {name:"Divinity Original Sin 2",type:"native",genre:"Turn Based Strategy",note:"Official Linux support"},
+  {name:"Wasteland 3",type:"native",genre:"Turn Based Strategy",note:"Official Linux support"},
+  {name:"Shadowrun Returns",type:"native",genre:"Turn Based Strategy",note:"Official Linux support"},
+  {name:"Wargroove",type:"native",genre:"Turn Based Strategy",note:"Official Linux support"},
+  {name:"Wargroove 2",type:"native",genre:"Turn Based Strategy",note:"Official Linux support"},
+  {name:"SimCity 4",type:"native",genre:"City Builder",note:"Official Linux support"},
+  {name:"Workers and Resources Soviet Republic",type:"native",genre:"City Builder",note:"Official Linux support"},
+  {name:"Tropico 6",type:"native",genre:"City Builder",note:"Official Linux support"},
+  {name:"Surviving Mars",type:"native",genre:"City Builder",note:"Official Linux support"},
+  {name:"Foundation",type:"native",genre:"City Builder",note:"Official Linux support"},
+  {name:"Timberborn",type:"native",genre:"City Builder",note:"Official Linux support"},
+  {name:"Against the Storm",type:"native",genre:"City Builder",note:"Official Linux support"},
+  {name:"Shadowverse",type:"native",genre:"Card Game",note:"Official Linux support"},
+  {name:"Monster Train",type:"native",genre:"Card Game",note:"Official Linux support"},
+  {name:"Monster Train 2",type:"native",genre:"Card Game",note:"Official Linux support"},
+  {name:"Faeria",type:"native",genre:"Card Game",note:"Official Linux support"},
+  {name:"Crypt of the Necrodancer",type:"native",genre:"Rhythm",note:"Official Linux support"},
+  {name:"Thumper",type:"native",genre:"Rhythm",note:"Official Linux support"},
+  {name:"Muse Dash",type:"native",genre:"Rhythm",note:"Official Linux support"},
+  {name:"Spin Rhythm XD",type:"native",genre:"Rhythm",note:"Official Linux support"},
+  {name:"Bloons TD 6",type:"native",genre:"Tower Defense",note:"Official Linux support"},
+  {name:"Kingdom Rush Frontiers",type:"native",genre:"Tower Defense",note:"Official Linux support"},
+  {name:"Kingdom Rush Origins",type:"native",genre:"Tower Defense",note:"Official Linux support"},
+  {name:"Defense Grid 2",type:"native",genre:"Tower Defense",note:"Official Linux support"},
+  {name:"Plants vs Zombies GOTY",type:"native",genre:"Tower Defense",note:"Official Linux support"},
+  {name:"Mindustry",type:"native",genre:"Tower Defense",note:"Official Linux support"},
+  {name:"Ikaruga",type:"native",genre:"Bullet Hell",note:"Official Linux support"},
+  {name:"Enter the Gungeon",type:"native",genre:"Bullet Hell",note:"Official Linux support"},
+  {name:"Exit the Gungeon",type:"native",genre:"Bullet Hell",note:"Official Linux support"},
+  {name:"Geometry Wars 3",type:"native",genre:"Bullet Hell",note:"Official Linux support"},
+  {name:"Nex Machina",type:"native",genre:"Bullet Hell",note:"Official Linux support"},
+  {name:"Psychonauts",type:"native",genre:"Platformer",note:"Official Linux support"},
+  {name:"Broken Age",type:"native",genre:"Adventure",note:"Official Linux support"},
+  {name:"Grim Fandango Remastered",type:"native",genre:"Adventure",note:"Official Linux support"},
+  {name:"Thimbleweed Park",type:"native",genre:"Adventure",note:"Official Linux support"},
+  {name:"Oxenfree",type:"native",genre:"Adventure",note:"Official Linux support"},
+  {name:"Oxenfree 2",type:"native",genre:"Adventure",note:"Official Linux support"},
+  {name:"Gone Home",type:"native",genre:"Adventure",note:"Official Linux support"},
+  {name:"The Stanley Parable Ultra Deluxe",type:"native",genre:"Adventure",note:"Official Linux support"},
+  {name:"Return of the Obra Dinn",type:"native",genre:"Puzzle",note:"Official Linux support"},
+  {name:"The Talos Principle",type:"native",genre:"Puzzle",note:"Official Linux support"},
+  {name:"Myst",type:"native",genre:"Adventure",note:"Official Linux support"},
+  {name:"Firewatch",type:"native",genre:"Adventure",note:"Official Linux support"},
+  {name:"Citizen Sleeper",type:"native",genre:"RPG",note:"Official Linux support"},
+  {name:"Citizen Sleeper 2",type:"native",genre:"RPG",note:"Official Linux support"},
+  {name:"Coffee Talk",type:"native",genre:"Visual Novel",note:"Official Linux support"},
+  {name:"Coffee Talk Episode 2",type:"native",genre:"Visual Novel",note:"Official Linux support"},
+  {name:"Sea of Stars",type:"native",genre:"RPG",note:"Official Linux support"},
+  {name:"Chained Echoes",type:"native",genre:"RPG",note:"Official Linux support"},
+  {name:"Crosscode",type:"native",genre:"RPG",note:"Official Linux support"},
+  {name:"Transistor",type:"native",genre:"Action",note:"Official Linux support"},
+  {name:"Bastion",type:"native",genre:"Action",note:"Official Linux support"},
+  {name:"Pyre",type:"native",genre:"RPG",note:"Official Linux support"},
+  {name:"Endless Legend",type:"native",genre:"Strategy",note:"Official Linux support"},
+  {name:"Trine 4",type:"native",genre:"Platformer",note:"Official Linux support"},
+  {name:"Rogue Legacy",type:"native",genre:"Roguelike",note:"Official Linux support"},
+  {name:"Broforce",type:"native",genre:"Co-op",note:"Official Linux support"},
+  {name:"Verdun",type:"native",genre:"FPS",note:"Official Linux support"},
+  {name:"Tannenberg",type:"native",genre:"FPS",note:"Official Linux support"},
+  {name:"Isonzo",type:"native",genre:"FPS",note:"Official Linux support"},
+  {name:"Insurgency Sandstorm",type:"native",genre:"FPS",note:"Official Linux support"},
+  {name:"Grid 2019",type:"native",genre:"Racing",note:"Official Linux support"},
+  {name:"DiRT 4",type:"native",genre:"Racing",note:"Official Linux support"},
+  {name:"Trackmania",type:"native",genre:"Racing",note:"Official Linux support"},
+  {name:"rFactor 2",type:"native",genre:"Racing",note:"Official Linux support"},
+  {name:"BeamNG Drive",type:"native",genre:"Racing",note:"Official Linux support"},
+  {name:"Assetto Corsa",type:"native",genre:"Racing",note:"Official Linux support"},
+  {name:"Wreckfest",type:"native",genre:"Racing",note:"Official Linux support"},
+  {name:"DiRT Rally 2",type:"native",genre:"Racing",note:"Official Linux support"},
+  {name:"Descenders",type:"native",genre:"Racing",note:"Official Linux support"},
+  {name:"Golf With Your Friends",type:"native",genre:"Sports",note:"Official Linux support"},
+  {name:"Golf It",type:"native",genre:"Sports",note:"Official Linux support"},
+  {name:"Doki Doki Literature Club",type:"native",genre:"Visual Novel",note:"Official Linux support"},
+  {name:"VA-11 Hall-A",type:"native",genre:"Visual Novel",note:"Official Linux support"},
+  {name:"Undertale",type:"native",genre:"RPG",note:"Official Linux support"},
+  {name:"Deltarune",type:"native",genre:"RPG",note:"Official Linux support"},
+  {name:"Omori",type:"native",genre:"RPG",note:"Official Linux support"},
+  {name:"Rogue Legacy 2",type:"native",genre:"Roguelike",note:"Official Linux support"},
+  {name:"Children of Morta",type:"native",genre:"RPG",note:"Official Linux support"},
+  {name:"Freedom Planet 2",type:"native",genre:"Platformer",note:"Official Linux support"},
+  {name:"Narita Boy",type:"native",genre:"Platformer",note:"Official Linux support"},
+  {name:"Bioshock Infinite",type:"native",genre:"FPS",note:"Official Linux support"},
+  {name:"Bioshock Remastered",type:"native",genre:"FPS",note:"Official Linux support"},
+  {name:"System Shock 2",type:"native",genre:"FPS",note:"Official Linux support"},
+  {name:"Deus Ex Mankind Divided",type:"native",genre:"RPG",note:"Official Linux support"},
+  {name:"Metro Last Light Redux",type:"native",genre:"FPS",note:"Official Linux support"},
+  {name:"Metro 2033 Redux",type:"native",genre:"FPS",note:"Official Linux support"},
+  {name:"Human Fall Flat",type:"native",genre:"Party",note:"Official Linux support"},
+  {name:"Totally Accurate Battle Simulator",type:"native",genre:"Casual",note:"Official Linux support"},
+  {name:"Pummel Party",type:"native",genre:"Party",note:"Official Linux support"},
+  {name:"Plate Up",type:"native",genre:"Co-op",note:"Official Linux support"},
+  {name:"Slime Rancher",type:"native",genre:"Casual",note:"Official Linux support"},
+  {name:"Slime Rancher 2",type:"native",genre:"Casual",note:"Official Linux support"},
+  {name:"Potion Craft",type:"native",genre:"Sim",note:"Official Linux support"},
+  {name:"Fez",type:"native",genre:"Platformer",note:"Official Linux support"},
+  {name:"Terra Nil",type:"native",genre:"Strategy",note:"Official Linux support"},
+  {name:"Dorfromantik",type:"native",genre:"Casual",note:"Official Linux support"},
+  {name:"Townscaper",type:"native",genre:"Casual",note:"Official Linux support"},
+  {name:"Wingspan",type:"native",genre:"Card Game",note:"Official Linux support"},
+  {name:"Tabletop Simulator",type:"native",genre:"Card Game",note:"Official Linux support"},
+  {name:"Warframe",type:"native",genre:"Action",note:"Official Linux support"},
+  {name:"Victor Vran",type:"native",genre:"RPG",note:"Official Linux support"},
+  {name:"Divinity Original Sin",type:"native",genre:"RPG",note:"Official Linux support"},
+  {name:"Pillars of Eternity",type:"native",genre:"RPG",note:"Official Linux support"},
+  {name:"Pillars of Eternity 2",type:"native",genre:"RPG",note:"Official Linux support"},
+  {name:"Tyranny",type:"native",genre:"RPG",note:"Official Linux support"},
+  {name:"Pathfinder Kingmaker",type:"native",genre:"RPG",note:"Official Linux support"},
+  {name:"Pathfinder Wrath of the Righteous",type:"native",genre:"RPG",note:"Official Linux support"},
+  {name:"Solasta Crown of the Magister",type:"native",genre:"RPG",note:"Official Linux support"},
+  {name:"Underrail",type:"native",genre:"RPG",note:"Official Linux support"},
+  {name:"GTA V",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Red Dead Redemption 2",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Cyberpunk 2077",type:"proton",genre:"RPG",note:"Via Proton on Steam"},
+  {name:"Elden Ring",type:"proton",genre:"RPG",note:"Via Proton on Steam"},
+  {name:"Cuphead",type:"proton",genre:"Platformer",note:"Via Proton on Steam"},
+  {name:"Deep Rock Galactic",type:"proton",genre:"Co-op",note:"Via Proton on Steam"},
+  {name:"Fallout 4",type:"proton",genre:"RPG",note:"Via Proton on Steam"},
+  {name:"Skyrim",type:"proton",genre:"RPG",note:"Via Proton on Steam"},
+  {name:"Subnautica",type:"proton",genre:"Survival",note:"Via Proton on Steam"},
+  {name:"The Witcher 3",type:"proton",genre:"RPG",note:"Via Proton on Steam"},
+  {name:"Dark Souls 3",type:"proton",genre:"RPG",note:"Via Proton on Steam"},
+  {name:"Sekiro",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Monster Hunter World",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Resident Evil 4",type:"proton",genre:"Horror",note:"Via Proton on Steam"},
+  {name:"Death Stranding",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"PUBG",type:"proton",genre:"Battle Royale",note:"Via Proton on Steam"},
+  {name:"No Man's Sky",type:"proton",genre:"Survival",note:"Via Proton on Steam"},
+  {name:"Satisfactory",type:"proton",genre:"Strategy",note:"Via Proton on Steam"},
+  {name:"Dave the Diver",type:"proton",genre:"Adventure",note:"Via Proton on Steam"},
+  {name:"Hogwarts Legacy",type:"proton",genre:"RPG",note:"Via Proton on Steam"},
+  {name:"Jedi Survivor",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"A Plague Tale Requiem",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"A Plague Tale Innocence",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"DayZ",type:"proton",genre:"Survival",note:"Via Proton on Steam"},
+  {name:"Cities Skylines 2",type:"proton",genre:"City Builder",note:"Via Proton on Steam"},
+  {name:"Darkest Dungeon 2",type:"proton",genre:"Roguelike",note:"Via Proton on Steam"},
+  {name:"Tunic",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Sifu",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Palworld",type:"proton",genre:"Survival",note:"Via Proton on Steam"},
+  {name:"Gunfire Reborn",type:"proton",genre:"Roguelike",note:"Via Proton on Steam"},
+  {name:"Doom 2016",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"Doom Eternal",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"Control",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Starfield",type:"proton",genre:"RPG",note:"Via Proton on Steam"},
+  {name:"Ori and the Will of the Wisps",type:"proton",genre:"Platformer",note:"Via Proton on Steam"},
+  {name:"Lethal Company",type:"proton",genre:"Co-op",note:"Via Proton on Steam"},
+  {name:"Frostpunk 2",type:"proton",genre:"Strategy",note:"Via Proton on Steam"},
+  {name:"Lies of P",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Persona 5 Royal",type:"proton",genre:"RPG",note:"Via Proton on Steam"},
+  {name:"Resident Evil Village",type:"proton",genre:"Horror",note:"Via Proton on Steam"},
+  {name:"Resident Evil 2 Remake",type:"proton",genre:"Horror",note:"Via Proton on Steam"},
+  {name:"Devil May Cry 5",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Monster Hunter Rise",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Monster Hunter Wilds",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Hifi Rush",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Psychonauts 2",type:"proton",genre:"Platformer",note:"Via Proton on Steam"},
+  {name:"The Last of Us Part 1",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"God of War",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Spider-Man Remastered",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Spider-Man Miles Morales",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Horizon Zero Dawn",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Horizon Forbidden West",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Detroit Become Human",type:"proton",genre:"Adventure",note:"Via Proton on Steam"},
+  {name:"Beyond Two Souls",type:"proton",genre:"Adventure",note:"Via Proton on Steam"},
+  {name:"Outer Wilds",type:"proton",genre:"Adventure",note:"Via Proton on Steam"},
+  {name:"Prey 2017",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"Dishonored 2",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Wolfenstein 2",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"FIFA 23",type:"proton",genre:"Sports",note:"Via Proton on Steam"},
+  {name:"FIFA 22",type:"proton",genre:"Sports",note:"Via Proton on Steam"},
+  {name:"FIFA 21",type:"proton",genre:"Sports",note:"Via Proton on Steam"},
+  {name:"FIFA 20",type:"proton",genre:"Sports",note:"Via Proton on Steam"},
+  {name:"EA Sports FC 24",type:"proton",genre:"Sports",note:"Via Proton on Steam"},
+  {name:"Need for Speed Heat",type:"proton",genre:"Racing",note:"Via Proton on Steam"},
+  {name:"Need for Speed Most Wanted 2012",type:"proton",genre:"Racing",note:"Via Proton on Steam"},
+  {name:"Need for Speed Unbound",type:"proton",genre:"Racing",note:"Via Proton on Steam"},
+  {name:"PowerWash Simulator",type:"proton",genre:"Casual",note:"Via Proton on Steam"},
+  {name:"Goat Simulator 3",type:"proton",genre:"Casual",note:"Via Proton on Steam"},
+  {name:"Moving Out",type:"proton",genre:"Party",note:"Via Proton on Steam"},
+  {name:"A Way Out",type:"proton",genre:"Co-op",note:"Via Proton on Steam"},
+  {name:"Little Nightmares 2",type:"proton",genre:"Horror",note:"Via Proton on Steam"},
+  {name:"Subnautica Below Zero",type:"proton",genre:"Survival",note:"Via Proton on Steam"},
+  {name:"Planet Zoo",type:"proton",genre:"Sim",note:"Via Proton on Steam"},
+  {name:"Planet Coaster",type:"proton",genre:"Sim",note:"Via Proton on Steam"},
+  {name:"Cyberpunk 2077 Phantom Liberty",type:"proton",genre:"RPG",note:"Via Proton on Steam"},
+  {name:"Path of Exile",type:"proton",genre:"RPG",note:"Via Proton on Steam"},
+  {name:"Path of Exile 2",type:"proton",genre:"RPG",note:"Via Proton on Steam"},
+  {name:"Back 4 Blood",type:"proton",genre:"Co-op",note:"Via Proton on Steam"},
+  {name:"Remnant 2",type:"proton",genre:"Co-op",note:"Via Proton on Steam"},
+  {name:"Age of Wonders 4",type:"proton",genre:"Strategy",note:"Via Proton on Steam"},
+  {name:"Warhammer 40K Space Marine 2",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Helldivers 2",type:"proton",genre:"Co-op",note:"Via Proton on Steam"},
+  {name:"Sons of the Forest",type:"proton",genre:"Survival",note:"Via Proton on Steam"},
+  {name:"The Forest",type:"proton",genre:"Survival",note:"Via Proton on Steam"},
+  {name:"Green Hell",type:"proton",genre:"Survival",note:"Via Proton on Steam"},
+  {name:"Astroneer",type:"proton",genre:"Survival",note:"Via Proton on Steam"},
+  {name:"Kerbal Space Program 2",type:"proton",genre:"Sim",note:"Via Proton on Steam"},
+  {name:"Street Fighter 6",type:"proton",genre:"Fighting",note:"Via Proton on Steam"},
+  {name:"Dragon Ball FighterZ",type:"proton",genre:"Fighting",note:"Via Proton on Steam"},
+  {name:"Guilty Gear Strive",type:"proton",genre:"Fighting",note:"Via Proton on Steam"},
+  {name:"Kingdom Come Deliverance 2",type:"proton",genre:"RPG",note:"Via Proton on Steam"},
+  {name:"Like a Dragon Pirate Yakuza",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Like a Dragon Ishin",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Like a Dragon Infinite Wealth",type:"proton",genre:"RPG",note:"Via Proton on Steam"},
+  {name:"Yakuza Like a Dragon",type:"proton",genre:"RPG",note:"Via Proton on Steam"},
+  {name:"Yakuza 3 Remastered",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Yakuza 4 Remastered",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Yakuza 5 Remastered",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Yakuza 6",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Assassin's Creed Shadows",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Split Fiction",type:"proton",genre:"Co-op",note:"Via Proton on Steam"},
+  {name:"Civilization 7",type:"proton",genre:"Strategy",note:"Via Proton on Steam"},
+  {name:"Mafia The Old Country",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Borderlands 4",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"Wuchang Fallen Feathers",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Lost Records Bloom and Rage",type:"proton",genre:"Adventure",note:"Via Proton on Steam"},
+  {name:"Atomfall",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"Expedition 33",type:"proton",genre:"RPG",note:"Via Proton on Steam"},
+  {name:"Elden Ring Nightreign",type:"proton",genre:"Co-op",note:"Via Proton on Steam"},
+  {name:"Alan Wake 2",type:"proton",genre:"Horror",note:"Via Proton on Steam"},
+  {name:"Armored Core 6",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Final Fantasy 7 Remake",type:"proton",genre:"RPG",note:"Via Proton on Steam"},
+  {name:"Final Fantasy 7 Rebirth",type:"proton",genre:"RPG",note:"Via Proton on Steam"},
+  {name:"Final Fantasy 16",type:"proton",genre:"RPG",note:"Via Proton on Steam"},
+  {name:"Final Fantasy 15",type:"proton",genre:"RPG",note:"Via Proton on Steam"},
+  {name:"Ghost of Tsushima",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Nioh 2",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Wo Long Fallen Dynasty",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Tales of Arise",type:"proton",genre:"RPG",note:"Via Proton on Steam"},
+  {name:"Dragon Quest XI",type:"proton",genre:"RPG",note:"Via Proton on Steam"},
+  {name:"Forza Horizon 4",type:"proton",genre:"Racing",note:"Via Proton on Steam"},
+  {name:"Burnout Paradise Remastered",type:"proton",genre:"Racing",note:"Via Proton on Steam"},
+  {name:"Snowrunner",type:"proton",genre:"Sim",note:"Via Proton on Steam"},
+  {name:"Deathloop",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"Ghostwire Tokyo",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Immortals Fenyx Rising",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"World of Warcraft",type:"proton",genre:"MMORPG",note:"Via Proton on Steam"},
+  {name:"Guild Wars 2",type:"proton",genre:"MMORPG",note:"Via Proton on Steam"},
+  {name:"Elder Scrolls Online",type:"proton",genre:"MMORPG",note:"Via Proton on Steam"},
+  {name:"New World",type:"proton",genre:"MMORPG",note:"Via Proton on Steam"},
+  {name:"Star Wars The Old Republic",type:"proton",genre:"MMORPG",note:"Via Proton on Steam"},
+  {name:"Anno 1800",type:"proton",genre:"City Builder",note:"Via Proton on Steam"},
+  {name:"Hearthstone",type:"proton",genre:"Card Game",note:"Via Proton on Steam"},
+  {name:"Legends of Runeterra",type:"proton",genre:"Card Game",note:"Via Proton on Steam"},
+  {name:"Magic The Gathering Arena",type:"proton",genre:"Card Game",note:"Via Proton on Steam"},
+  {name:"Gwent",type:"proton",genre:"Card Game",note:"Via Proton on Steam"},
+  {name:"Midnight Suns",type:"proton",genre:"Card Game",note:"Via Proton on Steam"},
+  {name:"Taiko no Tatsujin",type:"proton",genre:"Rhythm",note:"Via Proton on Steam"},
+  {name:"Hatsune Miku Project DIVA Mega Mix",type:"proton",genre:"Rhythm",note:"Via Proton on Steam"},
+  {name:"Orcs Must Die 3",type:"proton",genre:"Tower Defense",note:"Via Proton on Steam"},
+  {name:"Touhou Scarlet Curiosity",type:"proton",genre:"Bullet Hell",note:"Via Proton on Steam"},
+  {name:"Returnal",type:"proton",genre:"Bullet Hell",note:"Via Proton on Steam"},
+  {name:"The Witness",type:"proton",genre:"Puzzle",note:"Via Proton on Steam"},
+  {name:"The Talos Principle 2",type:"proton",genre:"Puzzle",note:"Via Proton on Steam"},
+  {name:"What Remains of Edith Finch",type:"proton",genre:"Adventure",note:"Via Proton on Steam"},
+  {name:"NBA 2K24",type:"proton",genre:"Sports",note:"Via Proton on Steam"},
+  {name:"NBA 2K25",type:"proton",genre:"Sports",note:"Via Proton on Steam"},
+  {name:"WWE 2K24",type:"proton",genre:"Sports",note:"Via Proton on Steam"},
+  {name:"Tony Hawk Pro Skater 1+2",type:"proton",genre:"Sports",note:"Via Proton on Steam"},
+  {name:"The Crew 2",type:"proton",genre:"Racing",note:"Via Proton on Steam"},
+  {name:"DiRT 5",type:"proton",genre:"Racing",note:"Via Proton on Steam"},
+  {name:"WRC Generations",type:"proton",genre:"Racing",note:"Via Proton on Steam"},
+  {name:"EA Sports WRC",type:"proton",genre:"Racing",note:"Via Proton on Steam"},
+  {name:"F1 24",type:"proton",genre:"Racing",note:"Via Proton on Steam"},
+  {name:"Automobilista 2",type:"proton",genre:"Racing",note:"Via Proton on Steam"},
+  {name:"iRacing",type:"proton",genre:"Racing",note:"Via Proton on Steam"},
+  {name:"Trials Rising",type:"proton",genre:"Racing",note:"Via Proton on Steam"},
+  {name:"Hot Wheels Unleashed 2",type:"proton",genre:"Racing",note:"Via Proton on Steam"},
+  {name:"Call of Duty 2",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"Call of Duty 4 Modern Warfare",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"Call of Duty World at War",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"Call of Duty Modern Warfare 2 2009",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"Call of Duty Black Ops 1",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"Call of Duty Modern Warfare 3 2011",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"Call of Duty Black Ops 2",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"Call of Duty Ghosts",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"Call of Duty Advanced Warfare",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"Call of Duty Black Ops 3",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"Call of Duty Infinite Warfare",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"Call of Duty WW2",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"Battlefield 1942",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"Battlefield Vietnam",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"Battlefield 2",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"Battlefield 2142",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"Battlefield Bad Company 2",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"Hell Let Loose",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"Squad",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"Ready or Not",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"Lego Star Wars Skywalker Saga",type:"proton",genre:"Adventure",note:"Via Proton on Steam"},
+  {name:"Star Wars Outlaws",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"The Texas Chain Saw Massacre",type:"proton",genre:"Horror",note:"Via Proton on Steam"},
+  {name:"Evil Dead The Game",type:"proton",genre:"Horror",note:"Via Proton on Steam"},
+  {name:"Robocop Rogue City",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"Titanfall 2",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"Deus Ex",type:"proton",genre:"RPG",note:"Via Proton on Steam"},
+  {name:"Hitman 3",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Hitman 2016",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Sleeping Dogs",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Mafia 2 Definitive Edition",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Mafia Definitive Edition",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Watch Dogs 2",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Watch Dogs Legion",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Far Cry 5",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"Far Cry 6",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"Far Cry New Dawn",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"Just Cause 4",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Saints Row The Third Remastered",type:"proton",genre:"Action",note:"Via Proton on Steam"},
+  {name:"Crysis Remastered",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"Metro Exodus",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"S.T.A.L.K.E.R Shadow of Chernobyl",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"Hunt Showdown",type:"proton",genre:"FPS",note:"Via Proton on Steam"},
+  {name:"My Time at Sandrock",type:"proton",genre:"Sim",note:"Via Proton on Steam"},
+  {name:"Disney Dreamlight Valley",type:"proton",genre:"Sim",note:"Via Proton on Steam"},
+  {name:"Torchlight Infinite",type:"proton",genre:"RPG",note:"Via Proton on Steam"},
+  {name:"Fortnite",type:"blocked",genre:"Battle Royale",note:"EasyAntiCheat blocks Linux"},
+  {name:"Valorant",type:"blocked",genre:"FPS",note:"Vanguard anti-cheat blocks Linux"},
+  {name:"Roblox",type:"blocked",genre:"Sandbox",note:"No official Linux support"},
+  {name:"Overwatch 2",type:"blocked",genre:"FPS",note:"Anti-cheat blocks Linux"},
+  {name:"Splitgate",type:"blocked",genre:"FPS",note:"Anti-cheat blocks Linux"},
+  {name:"Warhammer 40K Darktide",type:"blocked",genre:"Co-op",note:"Anti-cheat blocks Linux"},
+  {name:"The Finals",type:"blocked",genre:"FPS",note:"Anti-cheat blocks Linux"},
+  {name:"Call of Duty Warzone",type:"blocked",genre:"FPS",note:"Anti-cheat blocks Linux"},
+  {name:"Call of Duty Black Ops 4",type:"blocked",genre:"FPS",note:"Anti-cheat blocks Linux"},
+  {name:"Call of Duty Modern Warfare 2019",type:"blocked",genre:"FPS",note:"Anti-cheat blocks Linux"},
+  {name:"Call of Duty Black Ops Cold War",type:"blocked",genre:"FPS",note:"Anti-cheat blocks Linux"},
+  {name:"Call of Duty Vanguard",type:"blocked",genre:"FPS",note:"Anti-cheat blocks Linux"},
+  {name:"Call of Duty Modern Warfare 2 2022",type:"blocked",genre:"FPS",note:"Anti-cheat blocks Linux"},
+  {name:"Call of Duty Modern Warfare 3 2023",type:"blocked",genre:"FPS",note:"Anti-cheat blocks Linux"},
+  {name:"Minecraft Bedrock",type:"blocked",genre:"Sandbox",note:"No Linux support — use Java Edition"},
+  {name:"Escape from Tarkov",type:"blocked",genre:"FPS",note:"Anti-cheat blocks Linux"},
+  {name:"Gotham Knights",type:"blocked",genre:"Action",note:"Anti-cheat blocks Linux"},
+  {name:"Naraka Bladepoint",type:"blocked",genre:"Battle Royale",note:"Anti-cheat blocks Linux"},
+  {name:"MultiVersus",type:"blocked",genre:"Fighting",note:"Anti-cheat blocks Linux"},
+  {name:"Lost Ark",type:"blocked",genre:"RPG",note:"Anti-cheat blocks Linux"},
+  {name:"Black Desert Online",type:"blocked",genre:"MMORPG",note:"Anti-cheat blocks Linux"},
+  {name:"Blue Protocol",type:"blocked",genre:"RPG",note:"Anti-cheat blocks Linux"},
+  {name:"Tower of Fantasy",type:"blocked",genre:"RPG",note:"Anti-cheat blocks Linux"},
+  {name:"Payday 3",type:"blocked",genre:"Co-op",note:"Anti-cheat blocks Linux"},
+  {name:"Dead by Daylight",type:"blocked",genre:"Horror",note:"Anti-cheat blocks Linux"},
+  {name:"Destiny 2",type:"blocked",genre:"FPS",note:"Anti-cheat blocks Linux"},
+  {name:"Fall Guys",type:"blocked",genre:"Party",note:"Anti-cheat blocks Linux"},
+  {name:"Genshin Impact",type:"blocked",genre:"RPG",note:"Anti-cheat blocks Linux"},
+  {name:"Ghost of Yotei",type:"blocked",genre:"Action",note:"PlayStation exclusive — no Linux support"},
+  {name:"Death Stranding 2",type:"blocked",genre:"Action",note:"PlayStation exclusive — no Linux support"},
+  {name:"Suicide Squad Kill the Justice League",type:"blocked",genre:"Action",note:"Anti-cheat blocks Linux"},
+  {name:"Battlefield 3",type:"blocked",genre:"FPS",note:"EA anti-cheat blocks Linux"},
+  {name:"Battlefield 4",type:"blocked",genre:"FPS",note:"EA anti-cheat blocks Linux"},
+  {name:"Gran Turismo 7",type:"blocked",genre:"Racing",note:"PlayStation exclusive — no Linux support"},
+  {name:"eFootball 2025",type:"blocked",genre:"Sports",note:"Anti-cheat blocks Linux"},
+  {name:"Advance Wars Reboot Camp",type:"blocked",genre:"Turn Based Strategy",note:"Nintendo exclusive — no Linux"},
+  {name:"Fire Emblem Engage",type:"blocked",genre:"Turn Based Strategy",note:"Nintendo exclusive — no Linux"},
+  {name:"Apex Legends",type:"cloud",genre:"Battle Royale",note:"Play via Xbox Cloud Gaming"},
+  {name:"Black Ops 7",type:"cloud",genre:"FPS",note:"Play via Xbox Cloud Gaming"},
+  {name:"Call of Duty Black Ops 6",type:"cloud",genre:"FPS",note:"Play via Xbox Cloud Gaming"},
+  {name:"FC 26",type:"cloud",genre:"Sports",note:"Play via Xbox Cloud Gaming"},
+  {name:"EA Sports FC 25",type:"cloud",genre:"Sports",note:"Play via Xbox Cloud Gaming"},
+  {name:"Rainbow Six Siege",type:"cloud",genre:"FPS",note:"Play via Xbox Cloud Gaming"},
+  {name:"Battlefield 2042",type:"cloud",genre:"FPS",note:"Play via Xbox Cloud Gaming"},
+  {name:"Battlefield 6",type:"cloud",genre:"FPS",note:"Play via Xbox Cloud Gaming"},
+  {name:"Battlefield 1",type:"cloud",genre:"FPS",note:"Play via Xbox Cloud Gaming"},
+  {name:"Battlefield 5",type:"cloud",genre:"FPS",note:"Play via Xbox Cloud Gaming"},
+  {name:"Halo Infinite",type:"cloud",genre:"FPS",note:"Play via Xbox Cloud Gaming"},
+  {name:"Sea of Thieves",type:"cloud",genre:"Adventure",note:"Play via Xbox Cloud Gaming"},
+  {name:"It Takes Two",type:"cloud",genre:"Co-op",note:"Play via Xbox Cloud Gaming"},
+  {name:"Forza Horizon 5",type:"cloud",genre:"Racing",note:"Play via Xbox Cloud Gaming"},
+  {name:"Forza Motorsport",type:"cloud",genre:"Racing",note:"Play via Xbox Cloud Gaming"},
+  {name:"The Crew Motorfest",type:"cloud",genre:"Racing",note:"Play via Xbox Cloud Gaming"},
+  {name:"Minecraft Dungeons",type:"cloud",genre:"Co-op",note:"Play via Xbox Cloud Gaming"},
+  {name:"Grounded",type:"cloud",genre:"Survival",note:"Play via Xbox Cloud Gaming"},
+  {name:"Pentiment",type:"cloud",genre:"Adventure",note:"Play via Xbox Cloud Gaming"},
+  {name:"Fable",type:"cloud",genre:"RPG",note:"Play via Xbox Cloud Gaming"},
+  {name:"Avowed",type:"cloud",genre:"RPG",note:"Play via Xbox Cloud Gaming"},
+  {name:"Indiana Jones",type:"cloud",genre:"Adventure",note:"Play via Xbox Cloud Gaming"},
+  {name:"Stalker 2",type:"cloud",genre:"FPS",note:"Play via Xbox Cloud Gaming"},
+  {name:"Diablo IV",type:"cloud",genre:"RPG",note:"Play via Xbox Cloud Gaming"},
+  {name:"Mortal Kombat 1",type:"cloud",genre:"Fighting",note:"Play via Xbox Cloud Gaming"},
+  {name:"Tekken 8",type:"cloud",genre:"Fighting",note:"Play via Xbox Cloud Gaming"},
+  {name:"South of Midnight",type:"cloud",genre:"Action",note:"Play via Xbox Cloud Gaming"},
+  {name:"Doom The Dark Ages",type:"cloud",genre:"FPS",note:"Play via Xbox Cloud Gaming"},
+  {name:"The Outer Worlds 2",type:"cloud",genre:"RPG",note:"Play via Xbox Cloud Gaming"},
+  {name:"Redfall",type:"cloud",genre:"FPS",note:"Play via Xbox Cloud Gaming"},
+  {name:"UFC 5",type:"cloud",genre:"Sports",note:"Play via Xbox Cloud Gaming"},
+  {name:"MLB The Show 24",type:"cloud",genre:"Sports",note:"Play via Xbox Cloud Gaming"},
+  {name:"Madden 25",type:"cloud",genre:"Sports",note:"Play via Xbox Cloud Gaming"},
+  {name:"Skate 3",type:"cloud",genre:"Sports",note:"Play via Xbox Cloud Gaming"},
+  {name:"Riders Republic",type:"cloud",genre:"Sports",note:"Play via Xbox Cloud Gaming"},
+  {name:"Microsoft Flight Simulator 2024",type:"cloud",genre:"Sim",note:"Play via Xbox Cloud Gaming"},
+  {name:"Avatar Frontiers of Pandora",type:"cloud",genre:"Action",note:"Play via Xbox Cloud Gaming"},
+  {name:"EA Sports College Football 25",type:"cloud",genre:"Sports",note:"Play via Xbox Cloud Gaming"},
+];
+
+const seen = new Set();
+const uniqueGames = games.filter(g => {
+  if (seen.has(g.name.toLowerCase())) return false;
+  seen.add(g.name.toLowerCase());
+  return true;
+});
+
+let filter = 'all', showFavOnly = false, showOwnOnly = false;
+let recentlyViewed = [], favourites = new Set(), owned = new Set(), suggestions = [];
+
+try {
+  const sf = localStorage.getItem('lgc_favs');
+  const so = localStorage.getItem('lgc_owned');
+  const sr = localStorage.getItem('lgc_recent');
+  const ss = localStorage.getItem('lgc_suggestions');
+  if (sf) favourites = new Set(JSON.parse(sf));
+  if (so) owned = new Set(JSON.parse(so));
+  if (sr) recentlyViewed = JSON.parse(sr);
+  if (ss) suggestions = JSON.parse(ss);
+} catch(e) {}
+
+function save() {
+  try {
+    localStorage.setItem('lgc_favs', JSON.stringify([...favourites]));
+    localStorage.setItem('lgc_owned', JSON.stringify([...owned]));
+    localStorage.setItem('lgc_recent', JSON.stringify(recentlyViewed));
+    localStorage.setItem('lgc_suggestions', JSON.stringify(suggestions));
+  } catch(e) {}
+}
+
+const genres = [...new Set(uniqueGames.map(g => g.genre))].sort();
+const genreSelect = document.getElementById('genre-filter');
+genres.forEach(g => { const opt = document.createElement('option'); opt.value = g; opt.textContent = g; genreSelect.appendChild(opt); });
+
+function toggleTheme() {
+  const html = document.documentElement;
+  const isDark = html.getAttribute('data-theme') === 'dark';
+  html.setAttribute('data-theme', isDark ? 'light' : 'dark');
+  document.getElementById('theme-btn').textContent = isDark ? '🌙 Dark mode' : '☀️ Light mode';
+}
+
+function setFilter(f, el) {
+  filter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  render();
+}
+
+function setFilterById(f) {
+  filter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => {
+    b.classList.toggle('active', (f === 'all' && b.textContent === 'All') || b.textContent.toLowerCase().replace(/ /g,'').includes(f.replace(/ /g,'')));
+  });
+  render();
+}
+
+function toggleFavFilter() {
+  showFavOnly = !showFavOnly; showOwnOnly = false;
+  document.getElementById('fav-filter-btn').classList.toggle('accent', showFavOnly);
+  document.getElementById('own-filter-btn').classList.remove('accent');
+  render();
+}
+
+function toggleOwnFilter() {
+  showOwnOnly = !showOwnOnly; showFavOnly = false;
+  document.getElementById('own-filter-btn').classList.toggle('accent', showOwnOnly);
+  document.getElementById('fav-filter-btn').classList.remove('accent');
+  render();
+}
+
+function toggleFav(name, btn) {
+  if (favourites.has(name)) { favourites.delete(name); btn.textContent = '♡ Favourite'; btn.classList.remove('fav-active'); }
+  else { favourites.add(name); btn.textContent = '♥ Favourited'; btn.classList.add('fav-active'); }
+  save(); if (showFavOnly) render();
+}
+
+function toggleOwn(name, btn) {
+  if (owned.has(name)) { owned.delete(name); btn.textContent = '✓ I own this'; btn.classList.remove('own-active'); }
+  else { owned.add(name); btn.textContent = '✓ Owned'; btn.classList.add('own-active'); }
+  save(); if (showOwnOnly) render();
+}
+
+function copyLink(name, btn) {
+  const url = window.location.href.split('?')[0] + '?q=' + encodeURIComponent(name);
+  navigator.clipboard.writeText(url).then(() => {
+    btn.textContent = 'Copied!'; btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'Copy link'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+function addRecent(name) {
+  recentlyViewed = [name, ...recentlyViewed.filter(n => n !== name)].slice(0, 6);
+  save(); renderRecent();
+}
+
+const gameInfo = {
+  "CS2":{year:"2023",developer:"Valve",platform:"Steam",metacritic:"83"},
+  "Dota 2":{year:"2013",developer:"Valve",platform:"Steam",metacritic:"90"},
+  "Team Fortress 2":{year:"2007",developer:"Valve",platform:"Steam",metacritic:"92"},
+  "Minecraft Java":{year:"2011",developer:"Mojang",platform:"Direct",metacritic:"96"},
+  "Stardew Valley":{year:"2016",developer:"ConcernedApe",platform:"Steam",metacritic:"89"},
+  "Terraria":{year:"2011",developer:"Re-Logic",platform:"Steam",metacritic:"83"},
+  "Among Us":{year:"2018",developer:"Innersloth",platform:"Steam",metacritic:"85"},
+  "Hollow Knight":{year:"2017",developer:"Team Cherry",platform:"Steam",metacritic:"87"},
+  "Hades":{year:"2020",developer:"Supergiant Games",platform:"Steam",metacritic:"93"},
+  "Hades 2":{year:"2024",developer:"Supergiant Games",platform:"Steam",metacritic:"93"},
+  "Rocket League":{year:"2015",developer:"Psyonix",platform:"Epic",metacritic:"86"},
+  "Portal 2":{year:"2011",developer:"Valve",platform:"Steam",metacritic:"95"},
+  "Left 4 Dead 2":{year:"2009",developer:"Valve",platform:"Steam",metacritic:"89"},
+  "Garry's Mod":{year:"2004",developer:"Facepunch Studios",platform:"Steam",metacritic:"90"},
+  "Euro Truck Simulator 2":{year:"2012",developer:"SCS Software",platform:"Steam",metacritic:"79"},
+  "Celeste":{year:"2018",developer:"Maddy Makes Games",platform:"Steam",metacritic:"94"},
+  "Dead Cells":{year:"2018",developer:"Motion Twin",platform:"Steam",metacritic:"89"},
+  "Risk of Rain 2":{year:"2020",developer:"Hopoo Games",platform:"Steam",metacritic:"86"},
+  "Rust":{year:"2018",developer:"Facepunch Studios",platform:"Steam",metacritic:"69"},
+  "Factorio":{year:"2020",developer:"Wube Software",platform:"Steam",metacritic:"90"},
+  "Baldur's Gate 3":{year:"2023",developer:"Larian Studios",platform:"Steam",metacritic:"96"},
+  "Disco Elysium":{year:"2019",developer:"ZA/UM",platform:"Steam",metacritic:"97"},
+  "Spelunky 2":{year:"2020",developer:"Mossmouth",platform:"Steam",metacritic:"90"},
+  "Hyper Light Drifter":{year:"2016",developer:"Heart Machine",platform:"Steam",metacritic:"85"},
+  "FTL Faster Than Light":{year:"2012",developer:"Subset Games",platform:"Steam",metacritic:"84"},
+  "Darkest Dungeon":{year:"2016",developer:"Red Hook Studios",platform:"Steam",metacritic:"84"},
+  "Arma 3":{year:"2013",developer:"Bohemia Interactive",platform:"Steam",metacritic:"74"},
+  "Cities Skylines":{year:"2015",developer:"Colossal Order",platform:"Steam",metacritic:"85"},
+  "Hollow Knight Silksong":{year:"TBA",developer:"Team Cherry",platform:"Steam",metacritic:"N/A"},
+  "Ultrakill":{year:"2020",developer:"Arsi Patala",platform:"Steam",metacritic:"N/A"},
+  "Noita":{year:"2020",developer:"Nolla Games",platform:"Steam",metacritic:"N/A"},
+  "20 Minutes Till Dawn":{year:"2023",developer:"flanne",platform:"Steam",metacritic:"N/A"},
+  "Brotato":{year:"2023",developer:"Blobfish",platform:"Steam",metacritic:"N/A"},
+  "Binding of Isaac":{year:"2014",developer:"Nicalis",platform:"Steam",metacritic:"91"},
+  "Nuclear Throne":{year:"2015",developer:"Vlambeer",platform:"Steam",metacritic:"82"},
+  "Spiritfarer":{year:"2020",developer:"Thunder Lotus Games",platform:"Steam",metacritic:"85"},
+  "Slay the Spire":{year:"2019",developer:"MegaCrit",platform:"Steam",metacritic:"89"},
+  "Vampire Survivors":{year:"2022",developer:"poncle",platform:"Steam",metacritic:"90"},
+  "Prodeus":{year:"2022",developer:"Bounding Box Software",platform:"Steam",metacritic:"N/A"},
+  "Dusk":{year:"2018",developer:"David Szymanski",platform:"Steam",metacritic:"88"},
+  "Quake":{year:"1996",developer:"id Software",platform:"Steam",metacritic:"94"},
+  "Quake 2":{year:"1997",developer:"id Software",platform:"Steam",metacritic:"93"},
+  "Half Life 2":{year:"2004",developer:"Valve",platform:"Steam",metacritic:"96"},
+  "Half Life":{year:"1998",developer:"Valve",platform:"Steam",metacritic:"96"},
+  "Half Life Alyx":{year:"2020",developer:"Valve",platform:"Steam",metacritic:"93"},
+  "Counter Strike Source":{year:"2004",developer:"Valve",platform:"Steam",metacritic:"88"},
+  "Counter Strike Global Offensive":{year:"2012",developer:"Valve",platform:"Steam",metacritic:"83"},
+  "Black Mesa":{year:"2020",developer:"Crowbar Collective",platform:"Steam",metacritic:"N/A"},
+  "Kenshi":{year:"2018",developer:"Lo-Fi Games",platform:"Steam",metacritic:"N/A"},
+  "RimWorld":{year:"2018",developer:"Ludeon Studios",platform:"Steam",metacritic:"88"},
+  "Oxygen Not Included":{year:"2019",developer:"Klei Entertainment",platform:"Steam",metacritic:"N/A"},
+  "Dwarf Fortress":{year:"2022",developer:"Bay 12 Games",platform:"Steam",metacritic:"N/A"},
+  "Caves of Qud":{year:"2024",developer:"Freehold Games",platform:"Steam",metacritic:"N/A"},
+  "Endless Space 2":{year:"2017",developer:"Amplitude Studios",platform:"Steam",metacritic:"78"},
+  "Wildermyth":{year:"2021",developer:"Worldwalker Games",platform:"Steam",metacritic:"88"},
+  "Webbed":{year:"2021",developer:"Sbug Games",platform:"Steam",metacritic:"N/A"},
+  "A Short Hike":{year:"2019",developer:"adamgryu",platform:"Steam",metacritic:"87"},
+  "Night in the Woods":{year:"2017",developer:"Infinite Fall",platform:"Steam",metacritic:"84"},
+  "Shovel Knight":{year:"2014",developer:"Yacht Club Games",platform:"Steam",metacritic:"90"},
+  "Axiom Verge":{year:"2015",developer:"Tom Happ",platform:"Steam",metacritic:"88"},
+  "Axiom Verge 2":{year:"2021",developer:"Tom Happ",platform:"Steam",metacritic:"79"},
+  "Tails of Iron":{year:"2021",developer:"Odd Bug Studio",platform:"Steam",metacritic:"79"},
+  "Pepper Grinder":{year:"2024",developer:"Ahr Ech",platform:"Steam",metacritic:"N/A"},
+  "Blasphemous":{year:"2019",developer:"The Game Kitchen",platform:"Steam",metacritic:"79"},
+  "Blasphemous 2":{year:"2023",developer:"The Game Kitchen",platform:"Steam",metacritic:"82"},
+  "Chasm":{year:"2018",developer:"Discord Games",platform:"Steam",metacritic:"74"},
+  "Monster Sanctuary":{year:"2020",developer:"Moi Rai Games",platform:"Steam",metacritic:"N/A"},
+  "Stacklands":{year:"2022",developer:"Raw Fury",platform:"Steam",metacritic:"N/A"},
+  "Tiny Rogues":{year:"2023",developer:"Badru",platform:"Steam",metacritic:"N/A"},
+  "Roboquest":{year:"2023",developer:"RyseUp Studios",platform:"Steam",metacritic:"N/A"},
+  "Katana Zero":{year:"2019",developer:"Askiisoft",platform:"Steam",metacritic:"90"},
+  "Phasmophobia":{year:"2020",developer:"Kinetic Games",platform:"Steam",metacritic:"N/A"},
+  "Content Warning":{year:"2024",developer:"Landfall Games",platform:"Steam",metacritic:"N/A"},
+  "Buckshot Roulette":{year:"2024",developer:"Mike Klubnika",platform:"Steam",metacritic:"N/A"},
+  "Inscryption":{year:"2021",developer:"Daniel Mullins Games",platform:"Steam",metacritic:"85"},
+  "Dredge":{year:"2023",developer:"Black Salt Games",platform:"Steam",metacritic:"84"},
+  "Cult of the Lamb":{year:"2022",developer:"Massive Monster",platform:"Steam",metacritic:"84"},
+  "Tinykin":{year:"2022",developer:"Splashteam",platform:"Steam",metacritic:"80"},
+  "Unpacking":{year:"2021",developer:"Witch Beam",platform:"Steam",metacritic:"82"},
+  "Hardspace Shipbreaker":{year:"2022",developer:"Blackbird Interactive",platform:"Steam",metacritic:"78"},
+  "Gang Beasts":{year:"2017",developer:"Boneloaf",platform:"Steam",metacritic:"N/A"},
+  "Stick Fight":{year:"2017",developer:"Landfall Games",platform:"Steam",metacritic:"N/A"},
+  "Overcooked 2":{year:"2018",developer:"Team17",platform:"Steam",metacritic:"82"},
+  "Darkwood":{year:"2017",developer:"Acid Wizard Studio",platform:"Steam",metacritic:"N/A"},
+  "Soma":{year:"2015",developer:"Frictional Games",platform:"Steam",metacritic:"84"},
+  "Amnesia Rebirth":{year:"2020",developer:"Frictional Games",platform:"Steam",metacritic:"72"},
+  "Crashlands":{year:"2016",developer:"Butterscotch Shenanigans",platform:"Steam",metacritic:"N/A"},
+  "Graveyard Keeper":{year:"2018",developer:"Lazy Bear Games",platform:"Steam",metacritic:"72"},
+  "Farming Simulator 22":{year:"2021",developer:"Giants Software",platform:"Steam",metacritic:"73"},
+  "Two Point Hospital":{year:"2018",developer:"Two Point Studios",platform:"Steam",metacritic:"85"},
+  "Two Point Campus":{year:"2022",developer:"Two Point Studios",platform:"Steam",metacritic:"80"},
+  "Witcher 2":{year:"2011",developer:"CD Projekt Red",platform:"Steam",metacritic:"88"},
+  "Torchlight 2":{year:"2012",developer:"Runic Games",platform:"Steam",metacritic:"88"},
+  "Last Epoch":{year:"2024",developer:"Eleventh Hour Games",platform:"Steam",metacritic:"N/A"},
+  "Grim Dawn":{year:"2016",developer:"Crate Entertainment",platform:"Steam",metacritic:"84"},
+  "Magicka 2":{year:"2015",developer:"Pieces Interactive",platform:"Steam",metacritic:"70"},
+  "Warhammer Vermintide 2":{year:"2018",developer:"Fatshark",platform:"Steam",metacritic:"78"},
+  "Peglin":{year:"2023",developer:"Red Nexus Games",platform:"Steam",metacritic:"N/A"},
+  "Luck be a Landlord":{year:"2023",developer:"TrampolineTales",platform:"Steam",metacritic:"N/A"},
+  "Dome Keeper":{year:"2022",developer:"Bippinbits",platform:"Steam",metacritic:"N/A"},
+  "Cobalt Core":{year:"2023",developer:"Rocket Rat Games",platform:"Steam",metacritic:"N/A"},
+  "Backpack Hero":{year:"2023",developer:"The Jaspel",platform:"Steam",metacritic:"N/A"},
+  "Balatro":{year:"2024",developer:"LocalThunk",platform:"Steam",metacritic:"90"},
+  "Dicey Dungeons":{year:"2019",developer:"Terry Cavanagh",platform:"Steam",metacritic:"N/A"},
+  "Fights in Tight Spaces":{year:"2021",developer:"Ground Shatter",platform:"Steam",metacritic:"N/A"},
+  "Civilization 6":{year:"2016",developer:"Firaxis Games",platform:"Steam",metacritic:"88"},
+  "XCOM 2":{year:"2016",developer:"Firaxis Games",platform:"Steam",metacritic:"88"},
+  "XCOM Enemy Unknown":{year:"2012",developer:"Firaxis Games",platform:"Steam",metacritic:"89"},
+  "XCOM Chimera Squad":{year:"2020",developer:"Firaxis Games",platform:"Steam",metacritic:"77"},
+  "Total War Warhammer 3":{year:"2022",developer:"Creative Assembly",platform:"Steam",metacritic:"76"},
+  "Crusader Kings 3":{year:"2020",developer:"Paradox Interactive",platform:"Steam",metacritic:"91"},
+  "Europa Universalis 4":{year:"2013",developer:"Paradox Interactive",platform:"Steam",metacritic:"80"},
+  "Hearts of Iron 4":{year:"2016",developer:"Paradox Interactive",platform:"Steam",metacritic:"81"},
+  "Stellaris":{year:"2016",developer:"Paradox Interactive",platform:"Steam",metacritic:"78"},
+  "Victoria 3":{year:"2022",developer:"Paradox Interactive",platform:"Steam",metacritic:"76"},
+  "Northgard":{year:"2018",developer:"Shiro Games",platform:"Steam",metacritic:"N/A"},
+  "Wartales":{year:"2023",developer:"Shiro Games",platform:"Steam",metacritic:"79"},
+  "Valheim":{year:"2021",developer:"Iron Gate Studio",platform:"Steam",metacritic:"83"},
+  "Stranded Deep":{year:"2020",developer:"Beam Team Games",platform:"Steam",metacritic:"N/A"},
+  "The Long Dark":{year:"2017",developer:"Hinterland Studio",platform:"Steam",metacritic:"N/A"},
+  "7 Days to Die":{year:"2013",developer:"The Fun Pimps",platform:"Steam",metacritic:"N/A"},
+  "Project Zomboid":{year:"2013",developer:"The Indie Stone",platform:"Steam",metacritic:"N/A"},
+  "Barotrauma":{year:"2023",developer:"Undertow Games",platform:"Steam",metacritic:"N/A"},
+  "Scrap Mechanic":{year:"2016",developer:"Axolot Games",platform:"Steam",metacritic:"N/A"},
+  "Kerbal Space Program":{year:"2015",developer:"Squad",platform:"Steam",metacritic:"88"},
+  "American Truck Simulator":{year:"2016",developer:"SCS Software",platform:"Steam",metacritic:"77"},
+  "Football Manager 2024":{year:"2023",developer:"Sports Interactive",platform:"Steam",metacritic:"85"},
+  "Football Manager 2025":{year:"2024",developer:"Sports Interactive",platform:"Steam",metacritic:"N/A"},
+  "Yakuza 0":{year:"2018",developer:"SEGA",platform:"Steam",metacritic:"90"},
+  "Yakuza Kiwami":{year:"2019",developer:"SEGA",platform:"Steam",metacritic:"76"},
+  "Yakuza Kiwami 2":{year:"2019",developer:"SEGA",platform:"Steam",metacritic:"80"},
+  "Weird West":{year:"2022",developer:"WolfEye Studios",platform:"Steam",metacritic:"74"},
+  "Backbone":{year:"2021",developer:"EggNut",platform:"Steam",metacritic:"76"},
+  "Spiritfall":{year:"2024",developer:"Gentle Giant",platform:"Steam",metacritic:"N/A"},
+  "Skul The Hero Slayer":{year:"2021",developer:"SouthPAW Games",platform:"Steam",metacritic:"N/A"},
+  "Curse of the Dead Gods":{year:"2021",developer:"Passtech Games",platform:"Steam",metacritic:"78"},
+  "Ravenswatch":{year:"2024",developer:"Passtech Games",platform:"Steam",metacritic:"N/A"},
+  "Windblown":{year:"2024",developer:"Motion Twin",platform:"Steam",metacritic:"N/A"},
+  "Children of the Sun":{year:"2024",developer:"René Rother",platform:"Steam",metacritic:"N/A"},
+  "Botany Manor":{year:"2024",developer:"Balloon Studios",platform:"Steam",metacritic:"N/A"},
+  "Lil Gator Game":{year:"2022",developer:"MegaWobble",platform:"Steam",metacritic:"N/A"},
+  "Venba":{year:"2023",developer:"Visai Games",platform:"Steam",metacritic:"N/A"},
+  "Stray":{year:"2022",developer:"BlueTwelve Studio",platform:"Steam",metacritic:"82"},
+  "Planet of Lana":{year:"2023",developer:"Wishfully",platform:"Steam",metacritic:"79"},
+  "Rollerdrome":{year:"2022",developer:"Roll7",platform:"Steam",metacritic:"80"},
+  "Cocoon":{year:"2023",developer:"Geometric Interactive",platform:"Steam",metacritic:"88"},
+  "Final Fantasy XIV":{year:"2013",developer:"Square Enix",platform:"Steam",metacritic:"86"},
+  "RuneScape":{year:"2001",developer:"Jagex",platform:"Direct",metacritic:"N/A"},
+  "Old School RuneScape":{year:"2013",developer:"Jagex",platform:"Direct",metacritic:"N/A"},
+  "Ori and the Blind Forest":{year:"2016",developer:"Moon Studios",platform:"Steam",metacritic:"88"},
+  "Guacamelee 2":{year:"2018",developer:"DrinkBox Studios",platform:"Steam",metacritic:"82"},
+  "Bloodstained Ritual of the Night":{year:"2019",developer:"ArtPlay",platform:"Steam",metacritic:"85"},
+  "Ender Lilies":{year:"2021",developer:"Live Wire",platform:"Steam",metacritic:"83"},
+  "Ender Magnolia":{year:"2025",developer:"Live Wire",platform:"Steam",metacritic:"N/A"},
+  "Salt and Sanctuary":{year:"2016",developer:"Ska Studios",platform:"Steam",metacritic:"79"},
+  "Grime":{year:"2021",developer:"Clover Bite",platform:"Steam",metacritic:"N/A"},
+  "Nine Sols":{year:"2024",developer:"Red Candle Games",platform:"Steam",metacritic:"89"},
+  "Divinity Original Sin 2":{year:"2017",developer:"Larian Studios",platform:"Steam",metacritic:"93"},
+  "Wasteland 3":{year:"2020",developer:"inXile Entertainment",platform:"Steam",metacritic:"85"},
+  "Shadowrun Returns":{year:"2013",developer:"Harebrained Schemes",platform:"Steam",metacritic:"72"},
+  "Wargroove":{year:"2019",developer:"Chucklefish",platform:"Steam",metacritic:"81"},
+  "Wargroove 2":{year:"2023",developer:"Chucklefish",platform:"Steam",metacritic:"N/A"},
+  "SimCity 4":{year:"2003",developer:"Maxis",platform:"Steam",metacritic:"84"},
+  "Workers and Resources Soviet Republic":{year:"2019",developer:"3Division",platform:"Steam",metacritic:"N/A"},
+  "Tropico 6":{year:"2019",developer:"Limbic Entertainment",platform:"Steam",metacritic:"74"},
+  "Surviving Mars":{year:"2018",developer:"Haemimont Games",platform:"Steam",metacritic:"72"},
+  "Foundation":{year:"2022",developer:"Polymorph Games",platform:"Steam",metacritic:"N/A"},
+  "Timberborn":{year:"2021",developer:"Mechanistry",platform:"Steam",metacritic:"N/A"},
+  "Against the Storm":{year:"2023",developer:"Eremite Games",platform:"Steam",metacritic:"88"},
+  "Shadowverse":{year:"2016",developer:"Cygames",platform:"Steam",metacritic:"N/A"},
+  "Monster Train":{year:"2020",developer:"Shiny Shoe",platform:"Steam",metacritic:"85"},
+  "Monster Train 2":{year:"2025",developer:"Shiny Shoe",platform:"Steam",metacritic:"N/A"},
+  "Faeria":{year:"2017",developer:"Abrakam",platform:"Steam",metacritic:"N/A"},
+  "Crypt of the Necrodancer":{year:"2015",developer:"Brace Yourself Games",platform:"Steam",metacritic:"87"},
+  "Thumper":{year:"2016",developer:"Drool",platform:"Steam",metacritic:"87"},
+  "Muse Dash":{year:"2019",developer:"PeroPeroGames",platform:"Steam",metacritic:"N/A"},
+  "Spin Rhythm XD":{year:"2021",developer:"Super Spin Digital",platform:"Steam",metacritic:"N/A"},
+  "Bloons TD 6":{year:"2018",developer:"Ninja Kiwi",platform:"Steam",metacritic:"N/A"},
+  "Kingdom Rush Frontiers":{year:"2013",developer:"Ironhide Game Studio",platform:"Steam",metacritic:"N/A"},
+  "Kingdom Rush Origins":{year:"2014",developer:"Ironhide Game Studio",platform:"Steam",metacritic:"N/A"},
+  "Defense Grid 2":{year:"2014",developer:"Hidden Path Entertainment",platform:"Steam",metacritic:"78"},
+  "Plants vs Zombies GOTY":{year:"2009",developer:"PopCap Games",platform:"Steam",metacritic:"87"},
+  "Mindustry":{year:"2019",developer:"Anuken",platform:"Steam",metacritic:"N/A"},
+  "Ikaruga":{year:"2003",developer:"Treasure",platform:"Steam",metacritic:"N/A"},
+  "Enter the Gungeon":{year:"2016",developer:"Dodge Roll",platform:"Steam",metacritic:"87"},
+  "Exit the Gungeon":{year:"2020",developer:"Dodge Roll",platform:"Steam",metacritic:"N/A"},
+  "Geometry Wars 3":{year:"2014",developer:"Lucid Games",platform:"Steam",metacritic:"78"},
+  "Nex Machina":{year:"2017",developer:"Housemarque",platform:"Steam",metacritic:"87"},
+  "Psychonauts":{year:"2005",developer:"Double Fine",platform:"Steam",metacritic:"88"},
+  "Broken Age":{year:"2015",developer:"Double Fine",platform:"Steam",metacritic:"80"},
+  "Grim Fandango Remastered":{year:"2015",developer:"Double Fine",platform:"Steam",metacritic:"85"},
+  "Thimbleweed Park":{year:"2017",developer:"Terrible Toybox",platform:"Steam",metacritic:"83"},
+  "Oxenfree":{year:"2016",developer:"Night School Studio",platform:"Steam",metacritic:"80"},
+  "Oxenfree 2":{year:"2023",developer:"Night School Studio",platform:"Steam",metacritic:"78"},
+  "Gone Home":{year:"2013",developer:"Fullbright",platform:"Steam",metacritic:"86"},
+  "The Stanley Parable Ultra Deluxe":{year:"2022",developer:"Crows Crows Crows",platform:"Steam",metacritic:"87"},
+  "Return of the Obra Dinn":{year:"2018",developer:"Lucas Pope",platform:"Steam",metacritic:"89"},
+  "The Talos Principle":{year:"2014",developer:"Croteam",platform:"Steam",metacritic:"85"},
+  "Myst":{year:"2021",developer:"Cyan Worlds",platform:"Steam",metacritic:"N/A"},
+  "Firewatch":{year:"2016",developer:"Campo Santo",platform:"Steam",metacritic:"82"},
+  "Citizen Sleeper":{year:"2022",developer:"Jump Over the Age",platform:"Steam",metacritic:"86"},
+  "Citizen Sleeper 2":{year:"2025",developer:"Jump Over the Age",platform:"Steam",metacritic:"N/A"},
+  "Coffee Talk":{year:"2020",developer:"Toge Productions",platform:"Steam",metacritic:"N/A"},
+  "Coffee Talk Episode 2":{year:"2023",developer:"Toge Productions",platform:"Steam",metacritic:"N/A"},
+  "Sea of Stars":{year:"2023",developer:"Sabotage Studio",platform:"Steam",metacritic:"89"},
+  "Chained Echoes":{year:"2022",developer:"Matthias Linda",platform:"Steam",metacritic:"84"},
+  "Crosscode":{year:"2018",developer:"Radical Fish Games",platform:"Steam",metacritic:"91"},
+  "Transistor":{year:"2014",developer:"Supergiant Games",platform:"Steam",metacritic:"83"},
+  "Bastion":{year:"2011",developer:"Supergiant Games",platform:"Steam",metacritic:"86"},
+  "Pyre":{year:"2017",developer:"Supergiant Games",platform:"Steam",metacritic:"82"},
+  "Endless Legend":{year:"2014",developer:"Amplitude Studios",platform:"Steam",metacritic:"80"},
+  "Trine 4":{year:"2019",developer:"Frozenbyte",platform:"Steam",metacritic:"82"},
+  "Rogue Legacy":{year:"2013",developer:"Cellar Door Games",platform:"Steam",metacritic:"84"},
+  "Broforce":{year:"2015",developer:"Free Lives",platform:"Steam",metacritic:"79"},
+  "Verdun":{year:"2015",developer:"M2H",platform:"Steam",metacritic:"N/A"},
+  "Tannenberg":{year:"2019",developer:"M2H",platform:"Steam",metacritic:"N/A"},
+  "Isonzo":{year:"2022",developer:"M2H",platform:"Steam",metacritic:"N/A"},
+  "Insurgency Sandstorm":{year:"2018",developer:"New World Interactive",platform:"Steam",metacritic:"N/A"},
+  "Grid 2019":{year:"2019",developer:"Codemasters",platform:"Steam",metacritic:"73"},
+  "DiRT 4":{year:"2017",developer:"Codemasters",platform:"Steam",metacritic:"79"},
+  "Trackmania":{year:"2020",developer:"Ubisoft",platform:"Ubisoft",metacritic:"N/A"},
+  "rFactor 2":{year:"2013",developer:"Studio 397",platform:"Steam",metacritic:"N/A"},
+  "BeamNG Drive":{year:"2015",developer:"BeamNG",platform:"Steam",metacritic:"N/A"},
+  "Assetto Corsa":{year:"2014",developer:"Kunos Simulazioni",platform:"Steam",metacritic:"N/A"},
+  "Wreckfest":{year:"2018",developer:"Bugbear Entertainment",platform:"Steam",metacritic:"N/A"},
+  "DiRT Rally 2":{year:"2019",developer:"Codemasters",platform:"Steam",metacritic:"N/A"},
+  "Descenders":{year:"2019",developer:"RageSquid",platform:"Steam",metacritic:"N/A"},
+  "Golf With Your Friends":{year:"2020",developer:"Blacklight Interactive",platform:"Steam",metacritic:"N/A"},
+  "Golf It":{year:"2017",developer:"Funselektor Labs",platform:"Steam",metacritic:"N/A"},
+  "Doki Doki Literature Club":{year:"2017",developer:"Team Salvato",platform:"Steam",metacritic:"N/A"},
+  "VA-11 Hall-A":{year:"2016",developer:"Sukeban Games",platform:"Steam",metacritic:"N/A"},
+  "Undertale":{year:"2015",developer:"Toby Fox",platform:"Steam",metacritic:"92"},
+  "Deltarune":{year:"2021",developer:"Toby Fox",platform:"Steam",metacritic:"N/A"},
+  "Omori":{year:"2020",developer:"OMOCAT",platform:"Steam",metacritic:"82"},
+  "Rogue Legacy 2":{year:"2022",developer:"Cellar Door Games",platform:"Steam",metacritic:"88"},
+  "Children of Morta":{year:"2019",developer:"Dead Mage",platform:"Steam",metacritic:"78"},
+  "Freedom Planet 2":{year:"2022",developer:"GalaxyTrail",platform:"Steam",metacritic:"N/A"},
+  "Narita Boy":{year:"2021",developer:"Studio Koba",platform:"Steam",metacritic:"76"},
+  "Bioshock Infinite":{year:"2013",developer:"Irrational Games",platform:"Steam",metacritic:"94"},
+  "Bioshock Remastered":{year:"2016",developer:"Blind Squirrel Games",platform:"Steam",metacritic:"N/A"},
+  "System Shock 2":{year:"1999",developer:"Looking Glass Studios",platform:"Steam",metacritic:"92"},
+  "Deus Ex Mankind Divided":{year:"2016",developer:"Eidos Montreal",platform:"Steam",metacritic:"84"},
+  "Metro Last Light Redux":{year:"2014",developer:"4A Games",platform:"Steam",metacritic:"N/A"},
+  "Metro 2033 Redux":{year:"2014",developer:"4A Games",platform:"Steam",metacritic:"82"},
+  "Human Fall Flat":{year:"2016",developer:"No Brakes Games",platform:"Steam",metacritic:"N/A"},
+  "Totally Accurate Battle Simulator":{year:"2021",developer:"Landfall Games",platform:"Steam",metacritic:"N/A"},
+  "Pummel Party":{year:"2018",developer:"Rebuilt Games",platform:"Steam",metacritic:"N/A"},
+  "Plate Up":{year:"2022",developer:"It's happening",platform:"Steam",metacritic:"N/A"},
+  "Slime Rancher":{year:"2017",developer:"Monomi Park",platform:"Steam",metacritic:"N/A"},
+  "Slime Rancher 2":{year:"2022",developer:"Monomi Park",platform:"Steam",metacritic:"N/A"},
+  "Potion Craft":{year:"2022",developer:"niceplay games",platform:"Steam",metacritic:"N/A"},
+  "Fez":{year:"2013",developer:"Polytron",platform:"Steam",metacritic:"89"},
+  "Terra Nil":{year:"2023",developer:"Free Lives",platform:"Steam",metacritic:"78"},
+  "Dorfromantik":{year:"2022",developer:"Toukana Interactive",platform:"Steam",metacritic:"85"},
+  "Townscaper":{year:"2021",developer:"Oskar Stalberg",platform:"Steam",metacritic:"N/A"},
+  "Wingspan":{year:"2020",developer:"Monster Couch",platform:"Steam",metacritic:"N/A"},
+  "Tabletop Simulator":{year:"2015",developer:"Berserk Games",platform:"Steam",metacritic:"N/A"},
+  "Warframe":{year:"2013",developer:"Digital Extremes",platform:"Steam",metacritic:"N/A"},
+  "Victor Vran":{year:"2015",developer:"Haemimont Games",platform:"Steam",metacritic:"N/A"},
+  "Divinity Original Sin":{year:"2014",developer:"Larian Studios",platform:"Steam",metacritic:"87"},
+  "Pillars of Eternity":{year:"2015",developer:"Obsidian Entertainment",platform:"Steam",metacritic:"89"},
+  "Pillars of Eternity 2":{year:"2018",developer:"Obsidian Entertainment",platform:"Steam",metacritic:"88"},
+  "Tyranny":{year:"2016",developer:"Obsidian Entertainment",platform:"Steam",metacritic:"79"},
+  "Pathfinder Kingmaker":{year:"2018",developer:"Owlcat Games",platform:"Steam",metacritic:"72"},
+  "Pathfinder Wrath of the Righteous":{year:"2021",developer:"Owlcat Games",platform:"Steam",metacritic:"80"},
+  "Solasta Crown of the Magister":{year:"2021",developer:"Tactical Adventures",platform:"Steam",metacritic:"N/A"},
+  "Underrail":{year:"2015",developer:"Stygian Software",platform:"Steam",metacritic:"N/A"},
+  "GTA V":{year:"2013",developer:"Rockstar Games",platform:"Steam",metacritic:"97"},
+  "Red Dead Redemption 2":{year:"2019",developer:"Rockstar Games",platform:"Steam",metacritic:"97"},
+  "Cyberpunk 2077":{year:"2020",developer:"CD Projekt Red",platform:"Steam",metacritic:"86"},
+  "Elden Ring":{year:"2022",developer:"FromSoftware",platform:"Steam",metacritic:"96"},
+  "Elden Ring Nightreign":{year:"2025",developer:"FromSoftware",platform:"Steam",metacritic:"N/A"},
+  "Dark Souls 3":{year:"2016",developer:"FromSoftware",platform:"Steam",metacritic:"89"},
+  "Sekiro":{year:"2019",developer:"FromSoftware",platform:"Steam",metacritic:"90"},
+  "Armored Core 6":{year:"2023",developer:"FromSoftware",platform:"Steam",metacritic:"87"},
+  "The Witcher 3":{year:"2015",developer:"CD Projekt Red",platform:"Steam",metacritic:"93"},
+  "Skyrim":{year:"2011",developer:"Bethesda",platform:"Steam",metacritic:"94"},
+  "Fallout 4":{year:"2015",developer:"Bethesda",platform:"Steam",metacritic:"84"},
+  "Starfield":{year:"2023",developer:"Bethesda",platform:"Steam",metacritic:"83"},
+  "Hogwarts Legacy":{year:"2023",developer:"Avalanche Software",platform:"Steam",metacritic:"84"},
+  "God of War":{year:"2022",developer:"Santa Monica Studio",platform:"Steam",metacritic:"94"},
+  "Spider-Man Remastered":{year:"2022",developer:"Insomniac Games",platform:"Steam",metacritic:"87"},
+  "Spider-Man Miles Morales":{year:"2022",developer:"Insomniac Games",platform:"Steam",metacritic:"85"},
+  "Horizon Zero Dawn":{year:"2020",developer:"Guerrilla Games",platform:"Steam",metacritic:"84"},
+  "Horizon Forbidden West":{year:"2023",developer:"Guerrilla Games",platform:"Steam",metacritic:"88"},
+  "Ghost of Tsushima":{year:"2024",developer:"Sucker Punch",platform:"Steam",metacritic:"91"},
+  "The Last of Us Part 1":{year:"2023",developer:"Naughty Dog",platform:"Steam",metacritic:"89"},
+  "Detroit Become Human":{year:"2019",developer:"Quantic Dream",platform:"Steam",metacritic:"78"},
+  "Outer Wilds":{year:"2019",developer:"Mobius Digital",platform:"Steam",metacritic:"85"},
+  "Prey 2017":{year:"2017",developer:"Arkane Studios",platform:"Steam",metacritic:"82"},
+  "Dishonored 2":{year:"2016",developer:"Arkane Studios",platform:"Steam",metacritic:"86"},
+  "Deathloop":{year:"2021",developer:"Arkane Studios",platform:"Steam",metacritic:"88"},
+  "Wolfenstein 2":{year:"2017",developer:"MachineGames",platform:"Steam",metacritic:"87"},
+  "Doom Eternal":{year:"2020",developer:"id Software",platform:"Steam",metacritic:"88"},
+  "Doom 2016":{year:"2016",developer:"id Software",platform:"Steam",metacritic:"85"},
+  "Control":{year:"2019",developer:"Remedy Entertainment",platform:"Steam",metacritic:"82"},
+  "Alan Wake 2":{year:"2023",developer:"Remedy Entertainment",platform:"Epic",metacritic:"89"},
+  "Resident Evil 4":{year:"2023",developer:"Capcom",platform:"Steam",metacritic:"93"},
+  "Resident Evil Village":{year:"2021",developer:"Capcom",platform:"Steam",metacritic:"84"},
+  "Resident Evil 2 Remake":{year:"2019",developer:"Capcom",platform:"Steam",metacritic:"91"},
+  "Devil May Cry 5":{year:"2019",developer:"Capcom",platform:"Steam",metacritic:"90"},
+  "Monster Hunter World":{year:"2018",developer:"Capcom",platform:"Steam",metacritic:"90"},
+  "Monster Hunter Rise":{year:"2021",developer:"Capcom",platform:"Steam",metacritic:"87"},
+  "Monster Hunter Wilds":{year:"2025",developer:"Capcom",platform:"Steam",metacritic:"N/A"},
+  "Street Fighter 6":{year:"2023",developer:"Capcom",platform:"Steam",metacritic:"92"},
+  "Hifi Rush":{year:"2023",developer:"Tango Gameworks",platform:"Steam",metacritic:"87"},
+  "Final Fantasy 7 Remake":{year:"2021",developer:"Square Enix",platform:"Steam",metacritic:"87"},
+  "Final Fantasy 7 Rebirth":{year:"2024",developer:"Square Enix",platform:"Steam",metacritic:"92"},
+  "Final Fantasy 16":{year:"2024",developer:"Square Enix",platform:"Steam",metacritic:"87"},
+  "Final Fantasy 15":{year:"2018",developer:"Square Enix",platform:"Steam",metacritic:"81"},
+  "Persona 5 Royal":{year:"2022",developer:"Atlus",platform:"Steam",metacritic:"95"},
+  "Dragon Quest XI":{year:"2018",developer:"Square Enix",platform:"Steam",metacritic:"91"},
+  "Tales of Arise":{year:"2021",developer:"Bandai Namco",platform:"Steam",metacritic:"87"},
+  "Yakuza Like a Dragon":{year:"2020",developer:"SEGA",platform:"Steam",metacritic:"85"},
+  "Yakuza 3 Remastered":{year:"2020",developer:"SEGA",platform:"Steam",metacritic:"N/A"},
+  "Yakuza 4 Remastered":{year:"2020",developer:"SEGA",platform:"Steam",metacritic:"N/A"},
+  "Yakuza 5 Remastered":{year:"2021",developer:"SEGA",platform:"Steam",metacritic:"N/A"},
+  "Yakuza 6":{year:"2021",developer:"SEGA",platform:"Steam",metacritic:"N/A"},
+  "Like a Dragon Ishin":{year:"2023",developer:"SEGA",platform:"Steam",metacritic:"77"},
+  "Like a Dragon Pirate Yakuza":{year:"2025",developer:"SEGA",platform:"Steam",metacritic:"N/A"},
+  "Like a Dragon Infinite Wealth":{year:"2024",developer:"SEGA",platform:"Steam",metacritic:"91"},
+  "Kingdom Come Deliverance 2":{year:"2025",developer:"Warhorse Studios",platform:"Steam",metacritic:"N/A"},
+  "Assassin's Creed Shadows":{year:"2025",developer:"Ubisoft",platform:"Ubisoft",metacritic:"N/A"},
+  "Helldivers 2":{year:"2024",developer:"Arrowhead Game Studios",platform:"Steam",metacritic:"82"},
+  "Palworld":{year:"2024",developer:"Pocketpair",platform:"Steam",metacritic:"N/A"},
+  "Lies of P":{year:"2023",developer:"Neowiz",platform:"Steam",metacritic:"80"},
+  "Dave the Diver":{year:"2023",developer:"MINTROCKET",platform:"Steam",metacritic:"89"},
+  "Deep Rock Galactic":{year:"2020",developer:"Ghost Ship Games",platform:"Steam",metacritic:"85"},
+  "Lethal Company":{year:"2023",developer:"Zeekerss",platform:"Steam",metacritic:"N/A"},
+  "Cuphead":{year:"2017",developer:"Studio MDHR",platform:"Steam",metacritic:"88"},
+  "Ori and the Will of the Wisps":{year:"2020",developer:"Moon Studios",platform:"Steam",metacritic:"90"},
+  "Psychonauts 2":{year:"2021",developer:"Double Fine",platform:"Steam",metacritic:"90"},
+  "Little Nightmares 2":{year:"2021",developer:"Tarsier Studios",platform:"Steam",metacritic:"82"},
+  "Sifu":{year:"2022",developer:"Sloclap",platform:"Steam",metacritic:"80"},
+  "Tunic":{year:"2022",developer:"Andrew Shouldice",platform:"Steam",metacritic:"86"},
+  "Frostpunk 2":{year:"2024",developer:"11 bit studios",platform:"Steam",metacritic:"81"},
+  "Cities Skylines 2":{year:"2023",developer:"Colossal Order",platform:"Steam",metacritic:"71"},
+  "Warhammer 40K Space Marine 2":{year:"2024",developer:"Saber Interactive",platform:"Steam",metacritic:"83"},
+  "Path of Exile 2":{year:"2024",developer:"Grinding Gear Games",platform:"Steam",metacritic:"N/A"},
+  "Subnautica":{year:"2018",developer:"Unknown Worlds",platform:"Steam",metacritic:"87"},
+  "No Man's Sky":{year:"2016",developer:"Hello Games",platform:"Steam",metacritic:"69"},
+  "Satisfactory":{year:"2020",developer:"Coffee Stain Studios",platform:"Steam",metacritic:"N/A"},
+  "Sons of the Forest":{year:"2023",developer:"Endnight Games",platform:"Steam",metacritic:"N/A"},
+  "DayZ":{year:"2018",developer:"Bohemia Interactive",platform:"Steam",metacritic:"69"},
+  "Darkest Dungeon 2":{year:"2023",developer:"Red Hook Studios",platform:"Steam",metacritic:"79"},
+  "Gunfire Reborn":{year:"2021",developer:"Duoyi Games",platform:"Steam",metacritic:"N/A"},
+  "Remnant 2":{year:"2023",developer:"Gunfire Games",platform:"Steam",metacritic:"84"},
+  "Back 4 Blood":{year:"2021",developer:"Turtle Rock Studios",platform:"Steam",metacritic:"73"},
+  "Astroneer":{year:"2019",developer:"System Era Softworks",platform:"Steam",metacritic:"N/A"},
+  "Kerbal Space Program 2":{year:"2023",developer:"Intercept Games",platform:"Steam",metacritic:"N/A"},
+  "Dragon Ball FighterZ":{year:"2018",developer:"Arc System Works",platform:"Steam",metacritic:"86"},
+  "Guilty Gear Strive":{year:"2021",developer:"Arc System Works",platform:"Steam",metacritic:"87"},
+  "Split Fiction":{year:"2025",developer:"Hazelight Studios",platform:"EA",metacritic:"N/A"},
+  "It Takes Two":{year:"2021",developer:"Hazelight Studios",platform:"EA",metacritic:"89"},
+  "A Way Out":{year:"2018",developer:"Hazelight Studios",platform:"EA",metacritic:"78"},
+  "Expedition 33":{year:"2025",developer:"Sandfall Interactive",platform:"Steam",metacritic:"N/A"},
+  "Atomfall":{year:"2025",developer:"Rebellion",platform:"Steam",metacritic:"N/A"},
+  "Borderlands 4":{year:"2025",developer:"Gearbox",platform:"Steam",metacritic:"N/A"},
+  "Mafia The Old Country":{year:"2025",developer:"Hangar 13",platform:"Steam",metacritic:"N/A"},
+  "Lost Records Bloom and Rage":{year:"2025",developer:"Don't Nod",platform:"Steam",metacritic:"N/A"},
+  "Wuchang Fallen Feathers":{year:"2025",developer:"Leenzee",platform:"Steam",metacritic:"N/A"},
+  "Civilization 7":{year:"2025",developer:"Firaxis Games",platform:"Steam",metacritic:"N/A"},
+  "World of Warcraft":{year:"2004",developer:"Blizzard",platform:"Battle.net",metacritic:"93"},
+  "Guild Wars 2":{year:"2012",developer:"ArenaNet",platform:"Direct",metacritic:"90"},
+  "Elder Scrolls Online":{year:"2014",developer:"ZeniMax",platform:"Steam",metacritic:"71"},
+  "New World":{year:"2021",developer:"Amazon Games",platform:"Steam",metacritic:"N/A"},
+  "Star Wars The Old Republic":{year:"2011",developer:"BioWare",platform:"Direct",metacritic:"85"},
+  "Anno 1800":{year:"2019",developer:"Ubisoft Blue Byte",platform:"Ubisoft",metacritic:"82"},
+  "Hearthstone":{year:"2014",developer:"Blizzard",platform:"Battle.net",metacritic:"88"},
+  "Legends of Runeterra":{year:"2020",developer:"Riot Games",platform:"Direct",metacritic:"N/A"},
+  "Magic The Gathering Arena":{year:"2019",developer:"Wizards of the Coast",platform:"Direct",metacritic:"N/A"},
+  "Gwent":{year:"2018",developer:"CD Projekt Red",platform:"Direct",metacritic:"N/A"},
+  "Midnight Suns":{year:"2022",developer:"Firaxis Games",platform:"Steam",metacritic:"81"},
+  "Taiko no Tatsujin":{year:"2022",developer:"Bandai Namco",platform:"Steam",metacritic:"N/A"},
+  "Returnal":{year:"2023",developer:"Housemarque",platform:"Steam",metacritic:"86"},
+  "The Witness":{year:"2016",developer:"Thekla Inc",platform:"Steam",metacritic:"87"},
+  "The Talos Principle 2":{year:"2023",developer:"Croteam",platform:"Steam",metacritic:"85"},
+  "What Remains of Edith Finch":{year:"2017",developer:"Giant Sparrow",platform:"Steam",metacritic:"88"},
+  "NBA 2K24":{year:"2023",developer:"Visual Concepts",platform:"Steam",metacritic:"N/A"},
+  "NBA 2K25":{year:"2024",developer:"Visual Concepts",platform:"Steam",metacritic:"N/A"},
+  "WWE 2K24":{year:"2024",developer:"Visual Concepts",platform:"Steam",metacritic:"N/A"},
+  "Tony Hawk Pro Skater 1+2":{year:"2020",developer:"Vicarious Visions",platform:"Steam",metacritic:"90"},
+  "The Crew 2":{year:"2018",developer:"Ivory Tower",platform:"Ubisoft",metacritic:"70"},
+  "DiRT 5":{year:"2020",developer:"Codemasters",platform:"Steam",metacritic:"N/A"},
+  "WRC Generations":{year:"2022",developer:"Nacon Studio Milan",platform:"Steam",metacritic:"N/A"},
+  "EA Sports WRC":{year:"2023",developer:"Codemasters",platform:"Steam",metacritic:"79"},
+  "F1 24":{year:"2024",developer:"Codemasters",platform:"Steam",metacritic:"N/A"},
+  "Automobilista 2":{year:"2020",developer:"Reiza Studios",platform:"Steam",metacritic:"N/A"},
+  "iRacing":{year:"2008",developer:"iRacing",platform:"Direct",metacritic:"N/A"},
+  "Trials Rising":{year:"2019",developer:"RedLynx",platform:"Ubisoft",metacritic:"79"},
+  "Hot Wheels Unleashed 2":{year:"2023",developer:"Milestone",platform:"Steam",metacritic:"N/A"},
+  "Call of Duty 2":{year:"2005",developer:"Infinity Ward",platform:"Steam",metacritic:"86"},
+  "Call of Duty 4 Modern Warfare":{year:"2007",developer:"Infinity Ward",platform:"Steam",metacritic:"94"},
+  "Call of Duty World at War":{year:"2008",developer:"Treyarch",platform:"Steam",metacritic:"84"},
+  "Call of Duty Modern Warfare 2 2009":{year:"2009",developer:"Infinity Ward",platform:"Steam",metacritic:"86"},
+  "Call of Duty Black Ops 1":{year:"2010",developer:"Treyarch",platform:"Steam",metacritic:"87"},
+  "Call of Duty Modern Warfare 3 2011":{year:"2011",developer:"Infinity Ward",platform:"Steam",metacritic:"88"},
+  "Call of Duty Black Ops 2":{year:"2012",developer:"Treyarch",platform:"Steam",metacritic:"83"},
+  "Call of Duty Ghosts":{year:"2013",developer:"Infinity Ward",platform:"Steam",metacritic:"73"},
+  "Call of Duty Advanced Warfare":{year:"2014",developer:"Sledgehammer Games",platform:"Steam",metacritic:"83"},
+  "Call of Duty Black Ops 3":{year:"2015",developer:"Treyarch",platform:"Steam",metacritic:"74"},
+  "Call of Duty Infinite Warfare":{year:"2016",developer:"Infinity Ward",platform:"Steam",metacritic:"74"},
+  "Call of Duty WW2":{year:"2017",developer:"Sledgehammer Games",platform:"Steam",metacritic:"77"},
+  "Battlefield 1942":{year:"2002",developer:"DICE",platform:"EA",metacritic:"91"},
+  "Battlefield Vietnam":{year:"2004",developer:"DICE",platform:"EA",metacritic:"85"},
+  "Battlefield 2":{year:"2005",developer:"DICE",platform:"EA",metacritic:"91"},
+  "Battlefield 2142":{year:"2006",developer:"DICE",platform:"EA",metacritic:"80"},
+  "Battlefield Bad Company 2":{year:"2010",developer:"DICE",platform:"EA",metacritic:"88"},
+  "Hell Let Loose":{year:"2021",developer:"Team17",platform:"Steam",metacritic:"N/A"},
+  "Squad":{year:"2020",developer:"Offworld Industries",platform:"Steam",metacritic:"N/A"},
+  "Ready or Not":{year:"2023",developer:"VOID Interactive",platform:"Steam",metacritic:"N/A"},
+  "Lego Star Wars Skywalker Saga":{year:"2022",developer:"TT Games",platform:"Steam",metacritic:"82"},
+  "Star Wars Outlaws":{year:"2024",developer:"Massive Entertainment",platform:"Ubisoft",metacritic:"76"},
+  "The Texas Chain Saw Massacre":{year:"2023",developer:"Sumo Nottingham",platform:"Steam",metacritic:"N/A"},
+  "Evil Dead The Game":{year:"2022",developer:"Saber Interactive",platform:"Steam",metacritic:"N/A"},
+  "Robocop Rogue City":{year:"2023",developer:"Teyon",platform:"Steam",metacritic:"N/A"},
+  "Titanfall 2":{year:"2016",developer:"Respawn Entertainment",platform:"Steam",metacritic:"89"},
+  "Deus Ex":{year:"2000",developer:"Ion Storm",platform:"Steam",metacritic:"90"},
+  "Hitman 3":{year:"2021",developer:"IO Interactive",platform:"Steam",metacritic:"87"},
+  "Hitman 2016":{year:"2016",developer:"IO Interactive",platform:"Steam",metacritic:"83"},
+  "Sleeping Dogs":{year:"2012",developer:"United Front Games",platform:"Steam",metacritic:"80"},
+  "Mafia 2 Definitive Edition":{year:"2020",developer:"Hangar 13",platform:"Steam",metacritic:"N/A"},
+  "Mafia Definitive Edition":{year:"2020",developer:"Hangar 13",platform:"Steam",metacritic:"70"},
+  "Watch Dogs 2":{year:"2016",developer:"Ubisoft Montreal",platform:"Ubisoft",metacritic:"74"},
+  "Watch Dogs Legion":{year:"2020",developer:"Ubisoft Toronto",platform:"Ubisoft",metacritic:"73"},
+  "Far Cry 5":{year:"2018",developer:"Ubisoft Montreal",platform:"Ubisoft",metacritic:"81"},
+  "Far Cry 6":{year:"2021",developer:"Ubisoft Toronto",platform:"Ubisoft",metacritic:"73"},
+  "Far Cry New Dawn":{year:"2019",developer:"Ubisoft Montreal",platform:"Ubisoft",metacritic:"72"},
+  "Just Cause 4":{year:"2018",developer:"Avalanche Studios",platform:"Steam",metacritic:"69"},
+  "Saints Row The Third Remastered":{year:"2020",developer:"Sperasoft",platform:"Steam",metacritic:"N/A"},
+  "Crysis Remastered":{year:"2021",developer:"Crytek",platform:"Epic",metacritic:"N/A"},
+  "Metro Exodus":{year:"2019",developer:"4A Games",platform:"Steam",metacritic:"82"},
+  "S.T.A.L.K.E.R Shadow of Chernobyl":{year:"2007",developer:"GSC Game World",platform:"Steam",metacritic:"82"},
+  "Hunt Showdown":{year:"2020",developer:"Crytek",platform:"Steam",metacritic:"N/A"},
+  "My Time at Sandrock":{year:"2023",developer:"Pathea Games",platform:"Steam",metacritic:"N/A"},
+  "Disney Dreamlight Valley":{year:"2023",developer:"Gameloft",platform:"Steam",metacritic:"N/A"},
+  "Torchlight Infinite":{year:"2022",developer:"XD Network",platform:"Steam",metacritic:"N/A"},
+  "Fortnite":{year:"2017",developer:"Epic Games",platform:"Epic",metacritic:"81"},
+  "Valorant":{year:"2020",developer:"Riot Games",platform:"Riot",metacritic:"80"},
+  "Overwatch 2":{year:"2022",developer:"Blizzard",platform:"Battle.net",metacritic:"72"},
+  "Apex Legends":{year:"2019",developer:"Respawn",platform:"EA",metacritic:"89"},
+  "PUBG":{year:"2017",developer:"Krafton",platform:"Steam",metacritic:"86"},
+  "Rainbow Six Siege":{year:"2015",developer:"Ubisoft",platform:"Ubisoft",metacritic:"79"},
+  "Destiny 2":{year:"2017",developer:"Bungie",platform:"Steam",metacritic:"75"},
+  "Genshin Impact":{year:"2020",developer:"miHoYo",platform:"Direct",metacritic:"84"},
+  "Black Ops 7":{year:"2025",developer:"Treyarch",platform:"Xbox/PS",metacritic:"N/A"},
+  "Call of Duty Black Ops 6":{year:"2024",developer:"Treyarch",platform:"Xbox/PS",metacritic:"80"},
+  "Battlefield 2042":{year:"2021",developer:"DICE",platform:"EA",metacritic:"68"},
+  "Battlefield 6":{year:"2025",developer:"DICE",platform:"EA",metacritic:"N/A"},
+  "Battlefield 1":{year:"2016",developer:"DICE",platform:"EA",metacritic:"89"},
+  "Battlefield 5":{year:"2018",developer:"DICE",platform:"EA",metacritic:"79"},
+  "Halo Infinite":{year:"2021",developer:"343 Industries",platform:"Xbox/Steam",metacritic:"87"},
+  "Sea of Thieves":{year:"2018",developer:"Rare",platform:"Xbox/Steam",metacritic:"69"},
+  "Forza Horizon 5":{year:"2021",developer:"Playground Games",platform:"Xbox/Steam",metacritic:"92"},
+  "Diablo IV":{year:"2023",developer:"Blizzard",platform:"Battle.net",metacritic:"88"},
+  "Mortal Kombat 1":{year:"2023",developer:"NetherRealm",platform:"Xbox/PS",metacritic:"85"},
+  "Tekken 8":{year:"2024",developer:"Bandai Namco",platform:"Steam",metacritic:"90"},
+  "Indiana Jones":{year:"2024",developer:"MachineGames",platform:"Xbox/Steam",metacritic:"87"},
+  "Stalker 2":{year:"2024",developer:"GSC Game World",platform:"Xbox/Steam",metacritic:"74"},
+  "Ghost of Yotei":{year:"2025",developer:"Sucker Punch",platform:"PS5",metacritic:"N/A"},
+  "Death Stranding 2":{year:"2025",developer:"Kojima Productions",platform:"PS5",metacritic:"N/A"},
+  "Death Stranding":{year:"2020",developer:"Kojima Productions",platform:"Steam",metacritic:"82"},
+  "Ghostwire Tokyo":{year:"2022",developer:"Tango Gameworks",platform:"Steam",metacritic:"76"},
+  "Immortals Fenyx Rising":{year:"2020",developer:"Ubisoft Quebec",platform:"Ubisoft",metacritic:"79"},
+  "Snowrunner":{year:"2020",developer:"Saber Interactive",platform:"Epic",metacritic:"80"},
+  "Nioh 2":{year:"2021",developer:"Team Ninja",platform:"Steam",metacritic:"85"},
+  "Wo Long Fallen Dynasty":{year:"2023",developer:"Team Ninja",platform:"Steam",metacritic:"76"},
+  "Forza Horizon 4":{year:"2021",developer:"Playground Games",platform:"Steam",metacritic:"92"},
+  "Burnout Paradise Remastered":{year:"2018",developer:"Criterion Games",platform:"Steam",metacritic:"N/A"},
+  "FIFA 23":{year:"2022",developer:"EA Sports",platform:"Steam",metacritic:"75"},
+  "FIFA 22":{year:"2021",developer:"EA Sports",platform:"Steam",metacritic:"75"},
+  "FIFA 21":{year:"2020",developer:"EA Sports",platform:"Steam",metacritic:"N/A"},
+  "FIFA 20":{year:"2019",developer:"EA Sports",platform:"Steam",metacritic:"N/A"},
+  "EA Sports FC 24":{year:"2023",developer:"EA Sports",platform:"Steam",metacritic:"N/A"},
+  "Need for Speed Heat":{year:"2019",developer:"Ghost Games",platform:"Steam",metacritic:"74"},
+  "Need for Speed Most Wanted 2012":{year:"2012",developer:"Criterion Games",platform:"Steam",metacritic:"84"},
+  "Need for Speed Unbound":{year:"2022",developer:"Criterion Games",platform:"Steam",metacritic:"72"},
+  "PowerWash Simulator":{year:"2022",developer:"FuturLab",platform:"Steam",metacritic:"78"},
+  "Goat Simulator 3":{year:"2022",developer:"Coffee Stain Studios",platform:"Epic",metacritic:"N/A"},
+  "Moving Out":{year:"2020",developer:"SMG Studio",platform:"Steam",metacritic:"78"},
+  "Subnautica Below Zero":{year:"2021",developer:"Unknown Worlds",platform:"Steam",metacritic:"75"},
+  "Planet Zoo":{year:"2019",developer:"Frontier Developments",platform:"Steam",metacritic:"82"},
+  "Planet Coaster":{year:"2016",developer:"Frontier Developments",platform:"Steam",metacritic:"81"},
+  "Cyberpunk 2077 Phantom Liberty":{year:"2023",developer:"CD Projekt Red",platform:"Steam",metacritic:"90"},
+  "Path of Exile":{year:"2013",developer:"Grinding Gear Games",platform:"Steam",metacritic:"86"},
+  "Age of Wonders 4":{year:"2023",developer:"Triumph Studios",platform:"Steam",metacritic:"84"},
+  "The Forest":{year:"2018",developer:"Endnight Games",platform:"Steam",metacritic:"N/A"},
+  "Green Hell":{year:"2019",developer:"Creepy Jar",platform:"Steam",metacritic:"N/A"},
+  "South of Midnight":{year:"2025",developer:"Compulsion Games",platform:"Xbox",metacritic:"N/A"},
+  "Avowed":{year:"2025",developer:"Obsidian",platform:"Xbox/Steam",metacritic:"N/A"},
+  "Doom The Dark Ages":{year:"2025",developer:"id Software",platform:"Xbox/Steam",metacritic:"N/A"},
+  "The Outer Worlds 2":{year:"2025",developer:"Obsidian",platform:"Xbox/Steam",metacritic:"N/A"},
+  "Redfall":{year:"2023",developer:"Arkane Studios",platform:"Xbox/Steam",metacritic:"59"},
+  "UFC 5":{year:"2023",developer:"EA Sports",platform:"Xbox/PS",metacritic:"N/A"},
+  "MLB The Show 24":{year:"2024",developer:"San Diego Studio",platform:"Xbox/PS",metacritic:"N/A"},
+  "Madden 25":{year:"2024",developer:"EA Sports",platform:"Xbox/PS",metacritic:"N/A"},
+  "Skate 3":{year:"2010",developer:"EA Black Box",platform:"Xbox/PS",metacritic:"84"},
+  "Riders Republic":{year:"2021",developer:"Ubisoft Annecy",platform:"Ubisoft",metacritic:"78"},
+  "Microsoft Flight Simulator 2024":{year:"2024",developer:"Asobo Studio",platform:"Xbox/Steam",metacritic:"N/A"},
+  "Avatar Frontiers of Pandora":{year:"2023",developer:"Massive Entertainment",platform:"Ubisoft",metacritic:"72"},
+  "EA Sports College Football 25":{year:"2024",developer:"EA Sports",platform:"Xbox/PS",metacritic:"N/A"},
+  "Forza Motorsport":{year:"2023",developer:"Turn 10 Studios",platform:"Xbox/Steam",metacritic:"84"},
+  "The Crew Motorfest":{year:"2023",developer:"Ivory Tower",platform:"Ubisoft",metacritic:"76"},
+  "Minecraft Dungeons":{year:"2020",developer:"Mojang Studios",platform:"Xbox/Steam",metacritic:"69"},
+  "Grounded":{year:"2022",developer:"Obsidian",platform:"Xbox/Steam",metacritic:"83"},
+  "Pentiment":{year:"2022",developer:"Obsidian",platform:"Xbox/Steam",metacritic:"88"},
+  "Fable":{year:"2025",developer:"Playground Games",platform:"Xbox/Steam",metacritic:"N/A"},
+};
+
+function cardHTML(g) {
+  const labels = {native:'Native',proton:'Via Proton',blocked:'Blocked',cloud:'Cloud only'};
+  const isFav = favourites.has(g.name);
+  const isOwned = owned.has(g.name);
+  const safeName = g.name.replace(/'/g,"\\'").replace(/"/g,'&quot;');
+  return `<div class="card" onclick="openGameModal(${JSON.stringify(g).replace(/"/g,'&quot;')})">
+    <div class="card-top"><div class="card-name">${g.name}</div><span class="badge ${g.type}">${labels[g.type]}</span></div>
+    <div class="card-genre">${g.genre}</div>
+    <div class="card-note">${g.note}</div>
+    <div class="card-actions">
+      <button class="action-btn ${isFav?'fav-active':''}" onclick="event.stopPropagation();toggleFav('${safeName}',this)">${isFav?'♥ Favourited':'♡ Favourite'}</button>
+      <button class="action-btn ${isOwned?'own-active':''}" onclick="event.stopPropagation();toggleOwn('${safeName}',this)">${isOwned?'✓ Owned':'✓ I own this'}</button>
+      <button class="action-btn" onclick="event.stopPropagation();copyLink('${safeName}',this)">Copy link</button>
+    </div>
+  </div>`;
+}
+
+async function openGameModal(g) {
+  addRecent(g.name);
+  const labels = {native:'Native',proton:'Via Proton',blocked:'Blocked',cloud:'Cloud only'};
+  document.getElementById('modal-name').textContent = g.name;
+  document.getElementById('modal-badges').innerHTML = `<span class="badge ${g.type}">${labels[g.type]}</span><span style="font-size:11px;padding:3px 10px;border-radius:99px;background:var(--surface);border:1px solid var(--border);color:var(--muted);">${g.genre}</span>`;
+  const info = gameInfo[g.name] || {};
+  document.getElementById('modal-meta').innerHTML = [
+    info.developer?`<div class="meta-cell"><div class="meta-label">Developer</div><div class="meta-value">${info.developer}</div></div>`:'',
+    info.year?`<div class="meta-cell"><div class="meta-label">Release year</div><div class="meta-value">${info.year}</div></div>`:'',
+    info.platform?`<div class="meta-cell"><div class="meta-label">Platform</div><div class="meta-value">${info.platform}</div></div>`:'',
+    info.metacritic?`<div class="meta-cell"><div class="meta-label">Metacritic</div><div class="meta-value" style="color:#f59e0b;">${info.metacritic}${info.metacritic!=='N/A'?'/100':''}</div></div>`:'',
+  ].join('');
+  const isFav = favourites.has(g.name), isOwned = owned.has(g.name);
+  const safeName = g.name.replace(/'/g,"\\'");
+  document.getElementById('modal-actions').innerHTML = `
+    <button class="action-btn ${isFav?'fav-active':''}" onclick="toggleFav('${safeName}',this)">${isFav?'♥ Favourited':'♡ Favourite'}</button>
+    <button class="action-btn ${isOwned?'own-active':''}" onclick="toggleOwn('${safeName}',this)">${isOwned?'✓ Owned':'✓ I own this'}</button>`;
+  document.getElementById('game-modal').classList.add('open');
+  document.getElementById('modal-text').textContent = '';
+  document.getElementById('modal-loading').style.display = 'block';
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,messages:[{role:'user',content:`Write a 2-3 sentence description of the game "${g.name}" (${g.genre}). Be concise and informative. Just the description, no preamble.`}]})
+    });
+    const data = await res.json();
+    document.getElementById('modal-loading').style.display = 'none';
+    document.getElementById('modal-text').textContent = data.content?.[0]?.text || `${g.name} is a ${g.genre} game. ${g.note}.`;
+  } catch(e) {
+    document.getElementById('modal-loading').style.display = 'none';
+    document.getElementById('modal-text').textContent = `${g.name} is a ${g.genre} game. ${g.note}.`;
+  }
+}
+
+function closeGameModal() { document.getElementById('game-modal').classList.remove('open'); }
+document.getElementById('game-modal').addEventListener('click', function(e) { if(e.target===this) closeGameModal(); });
+
+function renderRecent() {
+  const section = document.getElementById('recently-section');
+  const grid = document.getElementById('recently-grid');
+  if (!recentlyViewed.length) { section.style.display='none'; return; }
+  section.style.display='block';
+  const recentGames = recentlyViewed.map(name => uniqueGames.find(g => g.name===name)).filter(Boolean);
+  grid.innerHTML = recentGames.map(g => cardHTML(g)).join('');
+}
+
+function render() {
+  const q = document.getElementById('search').value.toLowerCase();
+  const genreVal = document.getElementById('genre-filter').value;
+  const sortVal = document.getElementById('sort-select').value;
+  let filtered = uniqueGames.filter(g => {
+    return (g.name.toLowerCase().includes(q) || g.genre.toLowerCase().includes(q)) &&
+      (filter==='all' || g.type===filter) &&
+      (genreVal==='all' || g.genre===genreVal) &&
+      (!showFavOnly || favourites.has(g.name)) &&
+      (!showOwnOnly || owned.has(g.name));
+  });
+  if (sortVal==='az') filtered.sort((a,b) => a.name.localeCompare(b.name));
+  if (sortVal==='za') filtered.sort((a,b) => b.name.localeCompare(a.name));
+  const counts = {native:0,proton:0,blocked:0,cloud:0};
+  uniqueGames.forEach(g => counts[g.type]++);
+  document.getElementById('s-native').textContent = counts.native;
+  document.getElementById('s-proton').textContent = counts.proton;
+  document.getElementById('s-cloud').textContent = counts.cloud;
+  document.getElementById('s-blocked').textContent = counts.blocked;
+  document.getElementById('result-count').textContent = `${filtered.length} game${filtered.length!==1?'s':''} found`;
+  document.getElementById('grid').innerHTML = filtered.length
+    ? filtered.map(g => cardHTML(g)).join('')
+    : '<div class="empty">No games found — try searching something else</div>';
+}
+
+function openSuggest() { document.getElementById('suggest-modal').classList.add('open'); }
+function closeSuggest() {
+  document.getElementById('suggest-modal').classList.remove('open');
+  document.getElementById('suggest-success').style.display='none';
+  document.getElementById('suggest-name').value='';
+  document.getElementById('suggest-genre').value='';
+}
+function submitSuggest() {
+  const name = document.getElementById('suggest-name').value.trim();
+  const type = document.getElementById('suggest-type').value;
+  const genre = document.getElementById('suggest-genre').value.trim();
+  if (!name || !genre) return;
+  suggestions.push({name,type,genre,date:new Date().toLocaleDateString()});
+  save();
+  document.getElementById('suggest-success').style.display='block';
+  setTimeout(() => closeSuggest(), 1500);
+}
+document.getElementById('suggest-modal').addEventListener('click', function(e) { if(e.target===this) closeSuggest(); });
+
+const urlParams = new URLSearchParams(window.location.search);
+if (urlParams.get('q')) document.getElementById('search').value = urlParams.get('q');
+
+renderRecent();
+render();
+</script>
+</body>
+</html>
